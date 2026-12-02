@@ -2851,7 +2851,7 @@ TOPICS.forEach(t => {
 });
 
 /* ===== Aplicación: estado, motor adaptativo e interfaz ===== */
-const VERSION = "1.3 · 17 de noviembre de 2026";
+const VERSION = "1.4 · 2 de diciembre de 2026";
 const LVL = ['Inicial', 'Básico', 'Intermedio', 'Avanzado', 'Experto'];
 TOPICS.forEach(t => { t.subj = EJES[t.eje].subj; });
 const TOP = Object.fromEntries(TOPICS.map(t => [t.id, t]));
@@ -3007,7 +3007,7 @@ function viewSession() {
   if (S.summary) return viewSummary();
   const c = S.cur, q = c.q, t = TOP[c.id], e = EJES[t.eje];
   const quiz = S.kind === 'quiz';
-  const title = S.mode === 'diag' ? 'Evaluación diagnóstica · ' + SUBJECTS[S.subj].name : S.mode === 'exam' ? 'Autoevaluación: ' + TOP[S.topic].title : S.mode === 'eje' ? 'Evaluación del eje: ' + EJES[S.topic].name : S.mode === 'bim' ? 'Simulacro de examen · ' + SUBJECTS[S.subj].name : S.mode === 'topic' ? 'Práctica: ' + TOP[S.topic].title : S.mode === 'mixed' ? 'Práctica mixta' : 'Repaso espaciado';
+  const title = S.mode === 'diag' ? 'Evaluación diagnóstica · ' + SUBJECTS[S.subj].name : S.mode === 'exam' ? 'Autoevaluación: ' + TOP[S.topic].title : S.mode === 'eje' ? 'Evaluación del eje: ' + EJES[S.topic].name : S.mode === 'bim' ? 'Simulacro de examen · ' + SUBJECTS[S.subj].name : S.mode === 'topic' ? 'Práctica: ' + TOP[S.topic].title : S.mode === 'mixed' ? 'Práctica mixta' + (S.subj ? ' · ' + SUBJECTS[S.subj].name : '') : 'Repaso espaciado' + (S.subj ? ' · ' + SUBJECTS[S.subj].name : '');
   const prog = quiz ? `${S.qi + 1} de ${S.items.length}` : S.mode === 'review' ? `${Math.min(S.qi + (c.done ? 0 : 1), S.queue.length)} de ${S.queue.length}` : `${S.n} respondidas · ${S.n ? pct(S.ok / S.n) : '—'} aciertos`;
   const ts = tp(c.id);
   let ans = '';
@@ -3125,7 +3125,7 @@ const ACT = {
   eje: a => startQuiz('eje', a),
   practice: a => startPractice('topic', a),
   mixed: () => startPractice('mixed'),
-  review: () => startPractice('review'),
+  review: a => startPractice('review', a || null),
   topic: a => go('#/tema/' + a),
   key: a => { const i = $('#ans'); if (!i) return; i.value += a === '−' ? '-' : a; i.focus(); },
   opt: a => { if (S.cur.done) return; S.cur.sel = +a; render(); },
@@ -3222,7 +3222,7 @@ function recommend(sid) {
   const seen = seenTopics(sid), n = sname(sid);
   if (!seen.length) return { pr: 8, t: `${n}: explora los temas`, d: 'Según el calendario escolar aún no hay temas vistos en clase. Puedes adelantar temas o ajustar la lista en Ajustes.', act: 'nav', arg: '#/materia/' + sid, btn: 'Ver temas' };
   if (!diagDone(sid)) return { pr: 0, t: `${n}: evaluación diagnóstica`, d: `Son ${seen.length * 2} preguntas (2 por tema) solo de los ${seen.length} temas que ya se vieron en clase. Con el resultado se arma el plan de nivelación. No cuenta como calificación.`, act: 'diag', arg: sid, btn: 'Empezar diagnóstico' };
-  const due = dueTopics().filter(t => t.subj === sid && isSeen(t.id)); if (due.length) return { pr: 1, t: `${n}: repaso espaciado (${due.length})`, d: 'Repasar justo cuando empiezas a olvidar fija el conocimiento. Son 3 preguntas por tema.', act: 'review', arg: '', btn: 'Repasar ahora' };
+  const due = dueTopics().filter(t => t.subj === sid && isSeen(t.id)); if (due.length) return { pr: 1, t: `${n}: repaso espaciado (${due.length})`, d: 'Repasar justo cuando empiezas a olvidar fija el conocimiento. Son 3 preguntas por tema.', act: 'review', arg: sid, btn: 'Repasar ahora' };
   const nu = undiagnosed(sid); if (nu.length) return { pr: 2, t: `${n}: diagnóstico de ${nu.length} tema${nu.length > 1 ? 's' : ''} nuevo${nu.length > 1 ? 's' : ''}`, d: `En clase ya avanzaron a: ${nu.map(t => t.title).join(', ')}. Un diagnóstico corto (${nu.length * 2} preguntas) los suma al plan.`, act: 'diagnew', arg: sid, btn: 'Diagnóstico corto' };
   const lb = lastBim(sid), levN = seen.filter(t => leveled(peek(t.id))).length;
   if (levN >= 2 && (!lb || Date.now() - lb.d > 14 * DAY) && (levN === seen.length || (lb && Date.now() - lb.d > 21 * DAY) || (!lb && levN >= Math.ceil(seen.length / 2)))) return { pr: 3, t: `${n}: simulacro de examen`, d: `Ya nivelaste ${levN} de ${seen.length} temas. Un simulacro como el de la escuela (sin pistas) mide si ya estás en 9 o más y señala qué repasar.`, act: 'bim', arg: sid, btn: 'Hacer simulacro' };
@@ -3239,7 +3239,7 @@ function recommendAll() {
 /* ---- Sesiones ---- */
 function startPractice(mode, arg) {
   let queue = null, ids = null;
-  if (mode === 'review') { const due = dueTopics(); if (!due.length) return toast('No hay repasos pendientes. ¡Bien!'); queue = shuffle(due.flatMap(t => [t.id, t.id, t.id])); }
+  if (mode === 'review') { const due = dueTopics().filter(t => !arg || (t.subj === arg && isSeen(t.id))); if (!due.length) return toast(arg ? `No hay repasos pendientes de ${SUBJECTS[arg].name}. ¡Bien!` : 'No hay repasos pendientes. ¡Bien!'); queue = shuffle(due.flatMap(t => [t.id, t.id, t.id])); }
   if (mode === 'mixed') { const seen = seenTopics(arg || null); ids = seen.filter(t => peek(t.id) && peek(t.id).att).map(t => t.id); if (ids.length < 2) ids = (seen.length ? seen : subjTopics(arg || 'mate')).map(t => t.id); }
   S = { kind: 'practice', mode, topic: mode === 'topic' ? arg : null, subj: mode === 'topic' ? TOP[arg].subj : arg, ids, queue, qi: 0, n: 0, ok: 0, sec: 0, res: [], startLv: mode === 'topic' ? tp(arg).lvl : 0, reviewRes: {} };
   nextQuestion(); go('#/practica');
