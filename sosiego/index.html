@@ -138,7 +138,7 @@ details p,details li{margin-top:8px;font-size:15px}details ul{padding-left:20px}
 <label class="f" for="selBg">Sonido de fondo en guías</label><select id="selBg"></select>
 <label class="f" for="selTheme">Apariencia</label><select id="selTheme"><option value="claro">Claro siempre</option><option value="sesiones">Claro; noche solo en sesiones de sueño</option><option value="auto">Automático (noche de 20:00 a 6:00 y sesiones)</option><option value="noche">Noche siempre</option></select>
 <label class="f" for="chkWake">Mantener pantalla encendida</label><select id="chkWake"><option value="0">No</option><option value="1">Sí, durante sesiones</option></select>
-<div class="row" style="margin-top:14px"><button class="btn" id="cfgTest">Probar voz A</button><button class="btn warm" id="cfgTestB">Probar voz B</button><button class="btn alt" id="cfgClose">Cerrar</button></div><p class="note" id="diag" aria-live="polite"></p>
+<div class="row" style="margin-top:14px"><button class="btn" id="cfgTest">Probar voz</button><button class="btn alt" id="cfgClose">Cerrar</button></div><p class="note" id="diag" aria-live="polite"></p>
 <h2>Respaldo de datos</h2><p class="note" style="margin-top:0">Guarda tu diario en un archivo. Safari puede borrar los datos de sitios que no abres en 7 días.</p>
 <div class="row" style="margin-top:8px"><button class="btn alt" id="bkDown">Descargar respaldo</button><button class="btn alt" id="bkCopy">Copiar respaldo</button></div>
 <label class="f" for="bkFile">Cargar respaldo (archivo .json)</label><input type="file" id="bkFile" accept=".json,application/json">
@@ -544,7 +544,7 @@ function testVoice(alt){const d=$('#diag');if(!window.speechSynthesis){d.textCon
  setTimeout(()=>{const u=new SpeechSynthesisUtterance('Respira hondo. Estás en un buen lugar para descansar.');if(VOICE){u.voice=VOICE;u.lang=VOICE.lang}else u.lang='es-MX';u.volume=1;let st=false;
   u.onstart=()=>{st=true;d.textContent=info+' · la voz inició'};u.onend=()=>{d.textContent=info+' · terminó'+(st?'':' sin iniciar')};u.onerror=e=>{d.textContent=info+' · error: '+(e.error||'desconocido')};CURU=u;speechSynthesis.speak(u);
   setTimeout(()=>{if(!st)d.textContent=info+' · no inició en 2 s'},2000)},300)}
-$('#cfgTest').onclick=()=>testVoice(false);$('#cfgTestB').onclick=()=>testVoice(true);
+$('#cfgTest').onclick=()=>testVoice(false);
 $('#miniStop').onclick=()=>{stopAllSound();guideStop();audioStop(true);breathStop();sleepSet(0);renderSounds();renderMed();updMini()};
 $$('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('on')}));
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
