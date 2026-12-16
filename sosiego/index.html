@@ -54,6 +54,7 @@ input[type=range]{accent-color:var(--acc);height:28px}
 .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:8px;padding:2px 8px;background:var(--sky-soft);color:var(--sky)}
 .list{display:flex;flex-direction:column;gap:10px}
 .item{display:flex;gap:12px;align-items:center;justify-content:space-between;text-align:left;width:100%;border:1px solid var(--line);background:var(--surf);color:var(--ink);border-radius:16px;padding:14px;font:inherit;cursor:pointer}
+.itemw{display:flex;gap:6px;align-items:stretch}.itemw .item{flex:1}.fav{flex:none;min-width:48px;border:1px solid var(--line);background:var(--surf);color:var(--ink);border-radius:16px;font-size:20px;cursor:pointer}.fav[aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc)}.pbar{height:10px;border-radius:6px;background:var(--line);overflow:hidden}.pbar i{display:block;height:100%;background:var(--acc)}
 .item b{display:block;font-size:16px}.item span{color:var(--mut);font-size:13px}
 .breath{display:flex;flex-direction:column;align-items:center;padding:16px 0}
 .orb-wrap{width:min(72vw,300px);aspect-ratio:1;display:grid;place-items:center}
@@ -162,9 +163,9 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* ---------- Almacenamiento (por dispositivo) ---------- */
 const DEFCFG={rate:.85,voice:'',bg:'',wake:'0',theme:'light',tm:'',ack:false,pace:1,narr:'rec'};
-let S={sessions:[],sleep:[],gratitude:[],moods:{},prog:{},dump:[],tests:[],mixes:[],pos:{},nights:[],fb:{},courses:{},rut:{},prof:null,cal:null,cfg:Object.assign({},DEFCFG)};
+let S={sessions:[],sleep:[],gratitude:[],moods:{},prog:{},dump:[],tests:[],mixes:[],pos:{},nights:[],fb:{},courses:{},rut:{},prof:null,cal:null,tim:null,timers:[],fav:{},cfg:Object.assign({},DEFCFG)};
 try{const r=localStorage.getItem('sosiego.v1');if(r){const o=JSON.parse(r);S=Object.assign(S,o);S.cfg=Object.assign({},DEFCFG,o.cfg||{})}}catch(e){}
-function normalize(){if(!S.cfg.tm)S.cfg.tm=S.cfg.theme==='night'?'noche':'sesiones';['sessions','sleep','gratitude','dump','tests','mixes','nights'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});if(!S.prog||typeof S.prog!=='object')S.prog={};if(!S.moods)S.moods={};if(!S.pos)S.pos={};if(!S.fb)S.fb={};if(!S.courses)S.courses={};if(!S.rut)S.rut={};S.sleep.forEach(s=>{if(s.tstM===undefined){s.tstM=Math.round((s.h||0)*60);s.tibM=s.tstM;s.legacy=true}})}
+function normalize(){if(!S.cfg.tm)S.cfg.tm=S.cfg.theme==='night'?'noche':'sesiones';['sessions','sleep','gratitude','dump','tests','mixes','nights'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});if(!S.prog||typeof S.prog!=='object')S.prog={};if(!S.moods)S.moods={};if(!S.pos)S.pos={};if(!S.fb)S.fb={};if(!S.timers)S.timers=[];if(!S.fav)S.fav={};if(!S.courses)S.courses={};if(!S.rut)S.rut={};S.sleep.forEach(s=>{if(s.tstM===undefined){s.tstM=Math.round((s.h||0)*60);s.tibM=s.tstM;s.legacy=true}})}
 normalize();
 function save(){try{localStorage.setItem('sosiego.v1',JSON.stringify(S))}catch(e){}}
 const dkey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -316,17 +317,26 @@ function renderSounds(){const v=$('#v-sonidos');
 function openTimer(){const c=$('#timerChips');c.innerHTML=[15,30,45,60,90].map(m=>`<button class="chip ${SLP.min===m&&SLP.end?'on':''}" data-t="${m}">${m} min</button>`).join('')+'<button class="chip" data-t="0">Sin temporizador</button>';
  $$('#timerChips .chip').forEach(b=>b.onclick=()=>{sleepSet(+b.dataset.t);openTimer()});$('#timerLeft').textContent=SLP.end?'Quedan '+fmt(SLP.end-Date.now()):'';$('#mdTimer').classList.add('on')}
 /* ---------- Meditar ---------- */
-let medFilter='Todo';
+let medFilter='Todo',medDur='',medQ='';
+const nrm=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),KW={sueno:'sueño dormir insomnio descanso noche',ansiedad:'ansiedad estrés estres nervios preocupación angustia calma',foco:'foco concentración atención trabajo estudio',habito:'hábito rutina constancia',rapida:'rápida breve pausa',turnos:'turnos nocturno trabajo',manana:'mañana despertar energía'};
 function renderMed(){const v=$('#v-meditar');if(SIL.run){renderSilRun();return}if(NAC){renderAudio();return}if(G.run){renderGuide();return}const all=[...MED,...STO,...MUS].filter(m=>!m.music||AUD[m.id]),cats=['Todo','Calma rápida','Meditar','Dormir','Historias','Música'];
  v.innerHTML=`<h1>Meditar y dormir</h1><p class="sub">Guías con voz y pausas. Si hay sonido activo, se mezcla con la guía.</p>
  <div class="row" style="margin-bottom:10px"><span class="note" style="margin:0 6px 0 0">Duración de pausas:</span>${[[1,'Normal'],[2,'×2'],[3,'×3'],[5,'×5']].map(([v,l])=>`<button class="chip ${S.cfg.pace===v?'on':''}" data-pace="${v}">${l}</button>`).join('')}</div>
- <button class="item" id="mSilent" style="margin-bottom:12px"><div><b>Meditación en silencio</b><span>Temporizador con campana, sin voz</span></div></button>
- <div class="row">${cats.map(c=>`<button class="chip ${c===medFilter?'on':''}" data-c="${c}">${c}</button>`).join('')}</div>
- <div class="list" style="margin-top:12px">${all.filter(m=>medFilter==='Todo'||m.cat===medFilter).map(m=>`<button class="item" data-id="${m.id}"><div><b>${esc(m.t)}</b><span>${esc(m.d)}</span></div><span class="tag">${AUD[m.id]&&(S.cfg.narr!=='tts'||m.music)?(m.music?'Música · ':'Narrada · '):''}${estMin(m)} min</span></button>`).join('')}</div>
+ <button class="item" id="mSilent" style="margin-bottom:12px"><div><b>Meditación en silencio</b><span>Temporizador con campanas, fondo y presets</span></div></button>
+ <div class="row">${cats.concat(['Favoritos']).map(c=>`<button class="chip ${c===medFilter?'on':''}" data-c="${c}">${c}</button>`).join('')}</div>
+ <div class="row" style="margin-top:8px">${[['','Cualquier duración'],['5','Hasta 5 min'],['10','5 a 10 min'],['20','10 a 20 min'],['99','Más de 20 min']].map(([k,l])=>`<button class="chip ${medDur===k?'on':''}" data-du="${k}">${l}</button>`).join('')}</div>
+ <label class="f" for="mQ">Buscar</label><input type="search" id="mQ" value="${esc(medQ)}" placeholder="Ansiedad, trabajo, sueño…">
+ <div class="list" style="margin-top:12px" id="mList"></div>
  ${window.speechSynthesis?'':'<p class="note">Este navegador no tiene síntesis de voz: las guías se mostrarán solo como texto.</p>'}`;
+ const fill=()=>{const q=medQ.trim().toLowerCase(),inD=m=>{const e=estMin(m);return !medDur||(medDur==='5'?e<=5:medDur==='10'?e>5&&e<=10:medDur==='20'?e>10&&e<=20:e>20)};
+  const L=all.filter(m=>(medFilter==='Todo'||(medFilter==='Favoritos'?S.fav[m.id]:m.cat===medFilter))&&inD(m)&&(!q||nrm(m.t+' '+m.d+' '+m.cat+' '+(TAGS[m.id]||[]).map(t=>KW[t]||t).join(' ')).includes(nrm(q))));
+  $('#mList').innerHTML=L.map(m=>`<div class="itemw"><button class="item" data-id="${m.id}"><div><b>${esc(m.t)}</b><span>${esc(m.d)}</span></div><span class="tag">${AUD[m.id]&&(S.cfg.narr!=='tts'||m.music)?(m.music?'Música · ':'Narrada · '):''}${estMin(m)} min</span></button><button class="fav" data-fav="${m.id}" aria-pressed="${S.fav[m.id]?'true':'false'}" aria-label="Favorito: ${esc(m.t)}">${S.fav[m.id]?'★':'☆'}</button></div>`).join('')||'<p class="sub">No hay resultados con estos filtros.</p>';
+  $$('.item[data-id]').forEach(b=>b.onclick=()=>{ac();guideStart(all.find(m=>m.id===b.dataset.id))});
+  $$('[data-fav]').forEach(b=>b.onclick=()=>{const id=b.dataset.fav;if(S.fav[id])delete S.fav[id];else S.fav[id]=1;save();fill()})};fill();
+ $('#mQ').oninput=e=>{medQ=e.target.value;fill()};
+ $$('[data-du]').forEach(b=>b.onclick=()=>{medDur=b.dataset.du;renderMed()});
  $$('[data-c]').forEach(b=>b.onclick=()=>{medFilter=b.dataset.c;renderMed()});
- $$('[data-pace]').forEach(b=>b.onclick=()=>{S.cfg.pace=+b.dataset.pace;save();renderMed()});$('#mSilent').onclick=renderSilent;
- $$('.item[data-id]').forEach(b=>b.onclick=()=>{ac();guideStart(all.find(m=>m.id===b.dataset.id))})}
+ $$('[data-pace]').forEach(b=>b.onclick=()=>{S.cfg.pace=+b.dataset.pace;save();renderMed()});$('#mSilent').onclick=renderSilent}
 function renderGuide(){const m=G.m;$('#v-meditar').innerHTML=`<div id="guide"><h1>${esc(m.t)}</h1><p class="sub">${esc(m.d)}</p><div class="reader" id="gText" aria-live="polite">${esc(G.cur||"…")}</div><div class="bar"><i id="gBar" style="width:${(G.i/(G.total||1)*100).toFixed(0)}%"></i></div><div class="row"><button class="btn" id="gPause">Pausar</button><button class="btn alt" id="gStop">Terminar</button><button class="btn warm" id="gTimer">Temporizador</button></div></div>`;
  $('#gPause').onclick=guidePause;$('#gStop').onclick=()=>guideStop();$('#gTimer').onclick=openTimer}
 /* ---------- Narración grabada ---------- */
@@ -351,21 +361,42 @@ function renderAudio(){const m=NAC;$('#v-meditar').innerHTML=`<h1>${esc(m.t)}</h
  $('#aPlay').onclick=()=>{NA.paused?NA.play():NA.pause()};$('#aBack').onclick=()=>{NA.currentTime=Math.max(0,NA.currentTime-15)};$('#aFwd').onclick=()=>{NA.currentTime=Math.min(NA.duration||0,NA.currentTime+15)};
  const b=$('#aBar');b.oninput=()=>{b.dataset.drag=1};b.onchange=()=>{NA.currentTime=+b.value;delete b.dataset.drag};$('#aEnd').onclick=()=>audioStop();$('#aTimer').onclick=openTimer;$('#aLoop').onclick=e=>{NA.loop=!NA.loop;e.target.classList.toggle('on',NA.loop)};NA.ontimeupdate()}
 /* ---------- Meditación en silencio ---------- */
-const SIL={run:false,tok:0,end:0,min:10,iv:0,t0:0};
-function bell(){if(!ac())return;const c=ctx.currentTime;[1,2.76,5.4].forEach((m,i)=>burst(master,c,246*m,7-i*2,.2/(i+1)))}
-function renderSilent(){let min=SIL.min,iv=SIL.iv;const v=$('#v-meditar');
- const draw=()=>{v.innerHTML=`<h1>Meditación en silencio</h1><p class="sub">Siéntate, elige el tiempo y observa la respiración. La campana marca el inicio y el final.</p>
- <div class="row">${[5,10,20,30].map(m=>`<button class="chip ${m===min?'on':''}" data-sm="${m}">${m} min</button>`).join('')}</div>
- <label class="f" for="silIv">Campana intermedia</label><select id="silIv"><option value="0">Sin campana intermedia</option><option value="5">Cada 5 min</option><option value="10">Cada 10 min</option></select>
- <div class="row" style="margin-top:14px"><button class="btn" id="silGo">Comenzar</button><button class="btn alt" id="silBack">Volver</button></div>`;
- $('#silIv').value=iv;$$('[data-sm]').forEach(b=>b.onclick=()=>{min=+b.dataset.sm;iv=+$('#silIv').value;draw()});
- $('#silBack').onclick=renderMed;$('#silGo').onclick=()=>{SIL.min=min;SIL.iv=+$('#silIv').value;silStart()}};draw()}
-function silStart(){ac();const tk=++SIL.tok;SIL.run=true;SIL.t0=Date.now();SIL.end=SIL.t0+SIL.min*60000;let nb=SIL.iv?SIL.t0+SIL.iv*60000:0;wake();bell();updMini();renderSilRun();
- const tick=()=>{if(tk!==SIL.tok)return;const left=SIL.end-Date.now();const t=$('#silT');if(t)t.textContent=fmt(Math.max(0,left));
-  if(left<=0){silEnd(true);return}if(nb&&Date.now()>=nb&&left>5000){bell();nb+=SIL.iv*60000}setTimeout(tick,500)};tick()}
-function silEnd(done){SIL.tok++;SIL.run=false;unwake();const m=(Date.now()-SIL.t0)/60000;if(done)bell();if(m>=1)logSession('meditación','Meditación en silencio',m);updMini();
- $('#v-meditar').innerHTML=`<div class="card"><h2 style="margin-top:0">${done?'Sesión completada':'Sesión terminada'}</h2><p class="sub">${Math.round(m)} min registrados en tu diario.</p><button class="btn" id="silOk">Volver</button></div>`;$('#silOk').onclick=renderMed}
-function renderSilRun(){$('#v-meditar').innerHTML=`<h1>En silencio</h1><div class="breath"><div class="phase" id="silT" aria-live="off">${fmt(Math.max(0,SIL.end-Date.now()))}</div><p class="sub">Observa la respiración. Si te distraes, regresa sin reproche.</p><button class="btn alt" id="silStop">Terminar</button></div>`;$('#silStop').onclick=()=>silEnd(false)}
+const SIL={run:false,tok:0,end:0,min:10,iv:0,t0:0,bg:'',bgOwn:false};
+const BELLS={cuenco:'Cuenco tibetano',cristal:'Cuenco de cristal',gong:'Gong suave',campanillas:'Campanillas',ninguna:'Sin campana'};
+const DEFTIM={min:10,prep:10,start:'cuenco',iv:0,ivb:'campanillas',end:'gong',bg:'',vib:false};
+function bell(k,vib){k=k||'cuenco';if(vib&&navigator.vibrate){try{navigator.vibrate([400,200,400])}catch(e){}return}if(k==='ninguna'||!ac())return;const c=ctx.currentTime;
+ if(k==='cuenco')[1,2.76,5.4].forEach((m,i)=>burst(master,c,246*m,7-i*2,.2/(i+1)));
+ else if(k==='cristal')[1,2,3.01].forEach((m,i)=>burst(master,c,880*m,5-i,.14/(i+1)));
+ else if(k==='gong')[1,1.5,2.3,3.1].forEach((m,i)=>burst(master,c,110*m,10-i*1.5,.22/(i+1)));
+ else [1318,1568,1760,2093].forEach((f,i)=>burst(master,c+i*.28,f,2.4,.1))}
+function renderSilent(){const T=Object.assign({},DEFTIM,S.tim||{}),v=$('#v-meditar'),bgs=['lluvia','oleaje','pad','marron','ventilador','arroyo'];
+ const draw=()=>{const opt=(sel)=>Object.entries(BELLS).map(([k,l])=>`<option value="${k}" ${k===sel?'selected':''}>${l}</option>`).join('');
+ v.innerHTML=`<h1>Temporizador de meditación</h1><p class="sub">Para practicar sin guía. Ajusta las campanas y el fondo a tu gusto.</p>
+ <div class="row">${[5,10,15,20,30,45].map(m=>`<button class="chip ${m===T.min?'on':''}" data-sm="${m}">${m} min</button>`).join('')}</div>
+ <div class="two"><div><label class="f" for="tMin">Otra duración (min)</label><input type="number" id="tMin" min="1" max="180" value="${T.min}"></div><div><label class="f" for="tPrep">Preparación</label><select id="tPrep">${[0,10,30,60].map(p=>`<option value="${p}" ${p===T.prep?'selected':''}>${p?p+' s':'Sin preparación'}</option>`).join('')}</select></div></div>
+ <div class="two"><div><label class="f" for="tStart">Campana de inicio</label><select id="tStart">${opt(T.start)}</select></div><div><label class="f" for="tEnd">Campana final</label><select id="tEnd">${opt(T.end)}</select></div></div>
+ <div class="two"><div><label class="f" for="tIv">Campana intermedia</label><select id="tIv">${[[0,'Ninguna'],[1,'Cada 1 min'],[2,'Cada 2 min'],[5,'Cada 5 min'],[10,'Cada 10 min'],[15,'Cada 15 min']].map(([k,l])=>`<option value="${k}" ${k===T.iv?'selected':''}>${l}</option>`).join('')}</select></div><div><label class="f" for="tIvb">Sonido intermedio</label><select id="tIvb">${opt(T.ivb)}</select></div></div>
+ <label class="f" for="tBg">Sonido de fondo</label><select id="tBg"><option value="">Silencio</option>${bgs.map(k=>`<option value="${k}" ${k===T.bg?'selected':''}>${SND[k].n}</option>`).join('')}</select>
+ <label class="f" for="tVib">Campanas</label><select id="tVib"><option value="0" ${T.vib?'':'selected'}>Con sonido</option><option value="1" ${T.vib?'selected':''}>Solo vibración (Android; iPhone no vibra)</option></select>
+ <div class="row" style="margin-top:14px"><button class="btn" id="silGo">Comenzar</button><button class="btn alt" id="silBack">Volver</button></div>
+ <h2>Presets</h2><div class="row"><input type="text" id="tNm" placeholder="Nombre del preset" style="flex:1"><button class="btn alt" id="tSave">Guardar</button></div>
+ ${S.timers.map((p,i)=>`<div class="itemw" style="margin-top:8px"><button class="item" data-tp="${i}"><div><b>${esc(p.name)}</b><span>${p.min} min · inicio ${BELLS[p.start]||''}${p.iv?' · cada '+p.iv+' min':''}${p.bg?' · '+SND[p.bg].n:''}</span></div></button><button class="fav" data-td="${i}" aria-label="Borrar preset ${esc(p.name)}">✕</button></div>`).join('')}`;
+ const rd=()=>{T.min=Math.max(1,Math.min(180,+$('#tMin').value||10));T.prep=+$('#tPrep').value;T.start=$('#tStart').value;T.end=$('#tEnd').value;T.iv=+$('#tIv').value;T.ivb=$('#tIvb').value;T.bg=$('#tBg').value;T.vib=$('#tVib').value==='1'};
+ $$('[data-sm]').forEach(b=>b.onclick=()=>{rd();T.min=+b.dataset.sm;draw()});
+ $$('[data-tp]').forEach(b=>b.onclick=()=>{Object.assign(T,S.timers[+b.dataset.tp]);draw()});
+ $$('[data-td]').forEach(b=>b.onclick=()=>{S.timers.splice(+b.dataset.td,1);save();draw()});
+ $('#tSave').onclick=()=>{rd();const n=$('#tNm').value.trim()||('Preset '+(S.timers.length+1));S.timers.push(Object.assign({name:n},T));S.timers=S.timers.slice(-8);save();draw()};
+ $('#silBack').onclick=renderMed;$('#silGo').onclick=()=>{rd();S.tim=Object.assign({},T);save();SIL.min=T.min;SIL.cfg=T;silStart()}};draw()}
+function silStart(){ac();const T=SIL.cfg||DEFTIM,tk=++SIL.tok;SIL.run=true;SIL.t0=Date.now()+T.prep*1000;SIL.end=SIL.t0+SIL.min*60000;SIL.started=false;let nb=0;wake();updMini();renderSilRun();
+ if(T.bg&&SND[T.bg]&&!LAY[T.bg]){layerOn(T.bg,.3);SIL.bgOwn=true;SIL.bg=T.bg}else SIL.bgOwn=false;
+ const tick=()=>{if(tk!==SIL.tok)return;const now=Date.now(),t=$('#silT'),pl=$('#silP');
+  if(now<SIL.t0){if(t)t.textContent=fmt(Math.ceil((SIL.t0-now)/1000)*1000);if(pl)pl.textContent='Prepárate: siéntate y cierra los ojos';setTimeout(tick,250);return}
+  if(!SIL.started){SIL.started=true;bell(T.start,T.vib);nb=T.iv?SIL.t0+T.iv*60000:0;if(pl)pl.textContent='Observa la respiración. Si te distraes, regresa sin reproche.'}
+  const left=SIL.end-now;if(t)t.textContent=fmt(Math.max(0,left));
+  if(left<=0){silEnd(true);return}if(nb&&now>=nb&&left>5000){bell(T.ivb,T.vib);nb+=T.iv*60000}setTimeout(tick,500)};tick()}
+function silEnd(done){const T=SIL.cfg||DEFTIM;SIL.tok++;SIL.run=false;unwake();if(SIL.bgOwn)layerOff(SIL.bg);const m=Math.max(0,(Date.now()-SIL.t0)/60000);if(done)bell(T.end,T.vib);if(m>=1)logSession('meditación','Meditación en silencio',m);updMini();
+ $('#v-meditar').innerHTML=`<div class="card"><h2 style="margin-top:0">${done?'Sesión completada':'Sesión terminada'}</h2><p class="sub">${m>=1?Math.round(m)+' min registrados en tu diario.':'Menos de 1 minuto: no se registró.'}</p>${m>=1?fbHTML('sil'):''}<button class="btn" id="silOk" style="margin-top:12px">Volver</button></div>`;$('#silOk').onclick=renderMed;if(m>=1)bindFb('sil')}
+function renderSilRun(){$('#v-meditar').innerHTML=`<h1>En silencio</h1><div class="breath"><div class="phase" id="silT" aria-live="off">${fmt(Math.max(0,SIL.end-Date.now()))}</div><p class="sub" id="silP">Observa la respiración. Si te distraes, regresa sin reproche.</p><button class="btn alt" id="silStop">Terminar</button></div>`;$('#silStop').onclick=()=>silEnd(false)}
 /* ---------- Personalización ---------- */
 function fbHTML(id){return `<p class="sub" style="margin-top:12px">¿Te ayudó?</p><div class="row" id="fb">${[['Me ayudó',1],['Regular',0],['No me ayudó',-1]].map(([l,v])=>`<button class="chip" data-fb="${v}">${l}</button>`).join('')}</div>`}
 function bindFb(id){$$('#fb [data-fb]').forEach(b=>b.onclick=()=>{S.fb[id]=((S.fb[id]||[]).concat(+b.dataset.fb)).slice(-5);save();$('#fb').innerHTML='<span class="note">Gracias. Ajustaré tus recomendaciones.</span>'})}
@@ -392,6 +423,24 @@ function bindCourses(){$$('input[data-cd]').forEach(c=>c.onchange=()=>{const [id
 function openProf(){const P=S.prof||{probs:[]};$('#pfGoal').value=P.goal||'sueno';$('#pfBed').value=P.bed||'23:00';$('#pfWk').value=P.wake||'06:30';$('#pfExp').value=P.exp||'poco';$$('#pfPr .chip').forEach(b=>b.classList.toggle('on',(P.probs||[]).includes(b.dataset.pr)));$('#mdProf').classList.add('on')}
 $$('#pfPr .chip').forEach(b=>b.onclick=()=>b.classList.toggle('on'));
 $('#pfOk').onclick=()=>{S.prof={goal:$('#pfGoal').value,probs:$$('#pfPr .chip.on').map(b=>b.dataset.pr),bed:$('#pfBed').value||'23:00',wake:$('#pfWk').value||'06:30',exp:$('#pfExp').value};save();$('#mdProf').classList.remove('on');renderHome()};
+/* ---------- Estadísticas, hitos y desafíos ---------- */
+function pdays(){return [...new Set(S.sessions.map(s=>s.d))].sort()}
+function pStreaks(){const ds=new Set(pdays());let cur=0;const d=new Date();if(!ds.has(dkey(d)))d.setDate(d.getDate()-1);while(ds.has(dkey(d))){cur++;d.setDate(d.getDate()-1)}
+ let best=0,run=0,prev=null;pdays().forEach(x=>{const t=new Date(x+'T12:00:00');run=prev&&Math.round((t-prev)/864e5)===1?run+1:1;prev=t;best=Math.max(best,run)});return {cur,best}}
+function weekMins(n){const out=[],now=new Date();now.setHours(12,0,0,0);const dow=(now.getDay()+6)%7;const mon=new Date(now);mon.setDate(now.getDate()-dow);
+ for(let i=n-1;i>=0;i--){const a=new Date(mon);a.setDate(mon.getDate()-i*7);const b=new Date(a);b.setDate(a.getDate()+6);const ka=dkey(a),kb=dkey(b);out.push({k:ka,m:S.sessions.filter(s=>s.d>=ka&&s.d<=kb).reduce((x,y)=>x+y.min,0)})}return out}
+function lastDays(n){const a=new Date();a.setDate(a.getDate()-n+1);return dkey(a)}
+function statsHTML(){const tot=S.sessions.reduce((a,s)=>a+s.min,0),n=S.sessions.length,st=pStreaks(),W=weekMins(8),mx=Math.max(30,...W.map(w=>w.m));
+ const by={};S.sessions.forEach(s=>by[s.kind]=(by[s.kind]||0)+s.min);
+ const bw=300/8,bars=W.map((w,i)=>{const h=Math.max(1,w.m/mx*70);return `<rect x="${(i*bw+4).toFixed(1)}" y="${(84-h).toFixed(1)}" width="${(bw-8).toFixed(1)}" height="${h.toFixed(1)}" fill="#2b7a78"/><text x="${(i*bw+bw/2).toFixed(1)}" y="96" text-anchor="middle" font-size="9">${w.k.slice(8)}/${w.k.slice(5,7)}</text>${w.m?`<text x="${(i*bw+bw/2).toFixed(1)}" y="${(80-h).toFixed(1)}" text-anchor="middle" font-size="9">${w.m}</text>`:''}`}).join('');
+ const MS=[['Horas de práctica',tot/60,[1,5,10,25,50,100],'h'],['Sesiones',n,[5,10,25,50,100],''],['Racha de práctica',st.best,[3,7,14,30,100],' días']];
+ const ms=MS.map(([l,v,ts,u])=>`<p class="note" style="margin:6px 0"><b>${l}:</b> ${ts.map(t=>v>=t?`<span style="font-weight:700">✓ ${t}${u}</span>`:`<span>${t}${u}</span>`).join(' · ')}</p>`).join('');
+ const ch=[['Semana de calma','5 de los últimos 7 días con práctica',new Set(S.sessions.filter(s=>s.d>=lastDays(7)).map(s=>s.d)).size,5],['Hábito de 21 días','21 días con práctica en los últimos 30',new Set(S.sessions.filter(s=>s.d>=lastDays(30)).map(s=>s.d)).size,21],['Noches registradas','14 noches en el diario, últimos 14 días',S.sleep.filter(s=>s.d>=lastDays(14)).length,14],['Constancia de 7','Racha actual de 7 días de práctica',st.cur,7]];
+ return `<div class="stats"><div class="stat"><b>${Math.floor(tot/60)} h ${tot%60} min</b><span>práctica total</span></div><div class="stat"><b>${n}</b><span>sesiones</span></div><div class="stat"><b>${st.cur} / ${st.best}</b><span>racha actual / mejor</span></div></div>
+ <svg viewBox="0 0 300 100" width="100%" role="img" aria-label="Minutos de práctica por semana, últimas 8 semanas" style="margin-top:10px">${bars}</svg><p class="note">Minutos por semana (semanas que inician en la fecha indicada).</p>
+ ${Object.keys(by).length?`<p class="note">Por tipo: ${Object.entries(by).map(([k,v])=>esc(k)+' '+v+' min').join(' · ')}.</p>`:''}
+ <h3 style="margin:10px 0 4px">Hitos</h3>${ms}
+ <h3 style="margin:10px 0 4px">Desafíos</h3>${ch.map(([t,d,v,g])=>`<div style="margin:10px 0"><b>${t}</b> <span class="note">${Math.min(v,g)}/${g}${v>=g?' · Completado':''}</span><div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="${g}" aria-valuenow="${Math.min(v,g)}" aria-label="${t}"><i style="width:${Math.min(100,v/g*100).toFixed(0)}%"></i></div><p class="note" style="margin:2px 0 0">${d}</p></div>`).join('')}`}
 /* ---------- Inicio ---------- */
 function streak(){const ds=new Set([...S.sessions.map(s=>s.d),...S.sleep.map(s=>s.d),...S.gratitude.map(s=>s.d)]);let n=0;const d=new Date();if(!ds.has(dkey(d)))d.setDate(d.getDate()-1);while(ds.has(dkey(d))){n++;d.setDate(d.getDate()-1)}return n}
 const MOODS=['Tranquilo','Bien','Regular','Tenso','Agotado'];
@@ -404,6 +453,7 @@ function renderHome(){const h=new Date().getHours(),g=h<6?'Buenas noches':h<12?'
  ${obs().map(o=>`<div class="${o.w?'warn':'okb'}">${esc(o.t)}${o.go?` <button class="chip" data-go="${o.go}" style="min-height:32px;margin-top:6px">Abrir</button>`:''}</div>`).join('')}
  <h2>Para ti hoy</h2><div class="list">${recs(3).map(m=>`<button class="item" data-rec="${m.id}"><div><b>${esc(m.t)}</b><span>${esc(m.d)}</span></div><span class="tag">${estMin(m)} min</span></button>`).join('')}</div>
  <div style="margin-top:12px">${rutinaHTML()}</div>
+ <h2>Tu práctica</h2><div class="card">${statsHTML()}</div>
  <h2>¿Cómo te sientes hoy?</h2><div class="mood">${MOODS.map(m=>`<button class="chip ${today===m?'on':''}" data-mo="${m}">${m}</button>`).join('')}</div>
  ${(()=>{const l=S.sleep[S.sleep.length-1];return l?`<h2>Tu última noche</h2><div class="card"><b>${l.d}</b><p class="sub" style="margin:4px 0 0">${l.legacy?'Tiempo en cama: ':'Sueño estimado: '}${hm(l.tstM)}${l.legacy?'':' · eficiencia '+l.se.toFixed(0)+' %'}</p></div>`:''})()}
  <h2>Atajos</h2><div class="grid"><button class="item" data-go="respirar"><div><b>Respirar</b><span>4-7-8, caja y más</span></div></button><button class="item" data-go="sonidos"><div><b>Sonidos</b><span>Mezcla tu ambiente</span></div></button><button class="item" data-go="programa"><div><b>Programa</b><span>7 días para dormir mejor</span></div></button><button class="item" data-go="diario"><div><b>Diario</b><span>Registra tu sueño</span></div></button></div>`;
