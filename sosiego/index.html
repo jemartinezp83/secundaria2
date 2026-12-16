@@ -124,8 +124,14 @@ const dkey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2
 function logSession(kind,name,min){S.sessions.push({d:dkey(),t:Date.now(),kind,name,min:Math.max(1,Math.round(min))});save();renderHome();renderDiary()}
 /* ---------- Motor de audio (todo sintetizado) ---------- */
 let ctx=null,master=null,masterVol=.8;
-function ac(){if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ctx=new C();master=ctx.createGain();master.gain.value=masterVol;master.connect(ctx.destination);mkNoise()}
- if(ctx.state==='suspended')ctx.resume();return ctx}
+let SA=null;
+function unlockIOS(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+ try{if(!SA){const n=8000,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);SA=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));SA.loop=true;SA.setAttribute('playsinline','')}
+  if(SA.paused){const p=SA.play();if(p&&p.catch)p.catch(()=>{})}}catch(e){}}
+function ac(){unlockIOS();if(!ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ctx=new C();master=ctx.createGain();master.gain.value=masterVol;master.connect(ctx.destination);mkNoise();try{const s=ctx.createBufferSource();s.buffer=ctx.createBuffer(1,1,22050);s.connect(ctx.destination);s.start(0)}catch(e){}}
+ if(ctx.state!=='running'){const p=ctx.resume();if(p&&p.catch)p.catch(()=>{})}return ctx}
+['touchend','click'].forEach(ev=>document.addEventListener(ev,()=>{if(ctx&&ctx.state!=='running')ctx.resume()},{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ctx&&ctx.state!=='running')ctx.resume()});
 let NB={};
 function mkNoise(){const n=ctx.sampleRate*4;
  const w=ctx.createBuffer(1,n,ctx.sampleRate).getChannelData(0);for(let i=0;i<n;i++)w[i]=Math.random()*2-1;
