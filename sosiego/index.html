@@ -161,6 +161,7 @@ details p,details li{margin-top:8px;font-size:15px}details ul{padding-left:20px}
 <div class="row" style="margin-top:14px"><button class="btn" id="pfOk">Guardar</button></div></div></div>
 <script src="stories.js"></script>
 <script src="extra.js"></script>
+<script src="weekly.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -250,8 +251,8 @@ const MED=[
 {id:'preocup',cat:'Dormir',t:'Pensamientos acelerados',d:'Distanciarte de los pensamientos cuando no te dejan dormir',dp:6,s:["Si tu mente va muy rápido, no intentes detenerla. Eso suele hacerla correr más.",6,"Imagina que los pensamientos son hojas sobre un arroyo. Las ves pasar, no las atrapas.",12,"Cuando aparezca una preocupación, ponle una etiqueta: planeando, recordando o preocupándome.",14,"Luego regresa a sentir el peso del cuerpo sobre la cama.",12,"Si el pensamiento es importante, dile: mañana lo atiendo. Anótalo si te ayuda y vuelve a descansar.",14,"No necesitas dormirte. Solo descansar ya le hace bien a tu cuerpo.",14,"Exhala largo, más largo que la inhalación, varias veces.",24,"Deja pasar las hojas. No hay nada que resolver ahora.",30]},
 {id:'manana',cat:'Meditar',t:'Empezar el día con intención',d:'Arrancar el día con claridad',dp:5,s:["Antes de levantarte, respira profundo tres veces y estira los brazos sobre la cabeza.",14,"Pregúntate cómo llegas hoy, sin juzgar la respuesta.",10,"Elige una cosa que sea importante para ti hoy. Solo una.",12,"Imagina cómo quieres sentirte al hacerla: con paciencia, con atención, con ánimo.",12,"Piensa en una dificultad posible y en cómo la recibirás con calma.",12,"Inhala la energía del día y exhala lo que no necesitas.",10,"Cuando estés listo, levántate despacio. Hoy empiezas con intención."]}
 ];
-MED.push(...(window.EXTRA_MED||[]));
-const STO=(window.LONG||[]).concat(window.EXTRA_STO||[]),MUS=window.MUS||[],TAGS=window.TAGS||{},COURSES=window.COURSES||[];
+MED.push(...(window.EXTRA_MED||[]),...(window.WEEKLY||[]).filter(x=>x.cat!=='Historias'));
+const STO=(window.LONG||[]).concat(window.EXTRA_STO||[],(window.WEEKLY||[]).filter(x=>x.cat==='Historias')),MUS=window.MUS||[],TAGS=window.TAGS||{},COURSES=window.COURSES||[];(window.WEEKLY||[]).forEach(x=>{TAGS[x.id]=x.tags||[]});const isNew=m=>m.w&&(Date.now()-new Date(m.w+'T12:00:00'))/864e5<=14;
 let AUD={};
 const G={run:false,items:[],i:0,tok:0,timer:null,paused:false,m:null,t0:0,bgOwn:false,total:0};
 function estMin(m){if(AUD[m.id]&&(S.cfg.narr!=='tts'||m.music))return Math.max(1,Math.round(AUD[m.id].min));let sec=0;build(m.s,m.dp).forEach(([t,p])=>{sec+=t.split(/\s+/).length/(2.4*S.cfg.rate/.85)+p*S.cfg.pace});return Math.max(1,Math.round(sec/60))}
@@ -334,7 +335,7 @@ function renderMed(){const v=$('#v-meditar');if(SIL.run){renderSilRun();return}i
  ${window.speechSynthesis?'':'<p class="note">Este navegador no tiene síntesis de voz: las guías se mostrarán solo como texto.</p>'}`;
  const fill=()=>{const q=medQ.trim().toLowerCase(),inD=m=>{const e=estMin(m);return !medDur||(medDur==='5'?e<=5:medDur==='10'?e>5&&e<=10:medDur==='20'?e>10&&e<=20:e>20)};
   const L=all.filter(m=>(medFilter==='Todo'||(medFilter==='Favoritos'?S.fav[m.id]:m.cat===medFilter))&&inD(m)&&(!q||nrm(m.t+' '+m.d+' '+m.cat+' '+(TAGS[m.id]||[]).map(t=>KW[t]||t).join(' ')).includes(nrm(q))));
-  $('#mList').innerHTML=L.map(m=>`<div class="itemw"><button class="item" data-id="${m.id}"><div><b>${esc(m.t)}</b><span>${esc(m.d)}</span></div><span class="tag">${AUD[m.id]&&(S.cfg.narr!=='tts'||m.music)?(m.music?'Música · ':'Narrada · '):''}${estMin(m)} min</span></button><button class="fav" data-fav="${m.id}" aria-pressed="${S.fav[m.id]?'true':'false'}" aria-label="Favorito: ${esc(m.t)}">${S.fav[m.id]?'★':'☆'}</button></div>`).join('')||'<p class="sub">No hay resultados con estos filtros.</p>';
+  $('#mList').innerHTML=L.map(m=>`<div class="itemw"><button class="item" data-id="${m.id}"><div><b>${esc(m.t)}</b><span>${esc(m.d)}</span></div><span class="tag">${isNew(m)?'Nuevo · ':''}${AUD[m.id]&&(S.cfg.narr!=='tts'||m.music)?(m.music?'Música · ':'Narrada · '):''}${estMin(m)} min</span></button><button class="fav" data-fav="${m.id}" aria-pressed="${S.fav[m.id]?'true':'false'}" aria-label="Favorito: ${esc(m.t)}">${S.fav[m.id]?'★':'☆'}</button></div>`).join('')||'<p class="sub">No hay resultados con estos filtros.</p>';
   $$('.item[data-id]').forEach(b=>b.onclick=()=>{ac();guideStart(all.find(m=>m.id===b.dataset.id))});
   $$('[data-fav]').forEach(b=>b.onclick=()=>{const id=b.dataset.fav;if(S.fav[id])delete S.fav[id];else S.fav[id]=1;save();fill()})};fill();
  $('#mQ').oninput=e=>{medQ=e.target.value;fill()};
@@ -459,7 +460,7 @@ const TOUR=[
 ['Tu perfil y tus datos','En Ajustes editas tu perfil, la voz, la apariencia y el sonido de fondo. Descarga un respaldo o genera un código para pasar tus datos a otro dispositivo. Sosiego no sustituye la atención médica.']
 ];
 const NOVEDADES=[
-{v:'5.0',items:['Tour de bienvenida: puedes verlo otra vez desde Ajustes.','Temporizador de meditación con campanas de inicio, intermedia y final, fondo y presets.','Estadísticas, hitos y desafíos en Inicio.','Búsqueda, filtro por duración y favoritos en Meditar.','Perfil y recomendaciones "Para ti hoy", con retroalimentación después de cada sesión.','6 guías y 3 historias nuevas, 4 pistas de música y 3 cursos.','Alarma con audio real, modo "Solo alarma" y calibración de movimiento.','Código de transferencia entre dispositivos, informe para el médico y CSV del diario.']}
+{v:'5.0',items:['Contenido nuevo cada semana: una guía o una historia, marcada como Nuevo en Meditar.','Tour de bienvenida: puedes verlo otra vez desde Ajustes.','Temporizador de meditación con campanas de inicio, intermedia y final, fondo y presets.','Estadísticas, hitos y desafíos en Inicio.','Búsqueda, filtro por duración y favoritos en Meditar.','Perfil y recomendaciones "Para ti hoy", con retroalimentación después de cada sesión.','6 guías y 3 historias nuevas, 4 pistas de música y 3 cursos.','Alarma con audio real, modo "Solo alarma" y calibración de movimiento.','Código de transferencia entre dispositivos, informe para el médico y CSV del diario.']}
 ];
 let tourI=0,tourDone=null;
 function tourShow(){const t=TOUR[tourI];$('#tourN').textContent='Paso '+(tourI+1)+' de '+TOUR.length;$('#tourT').textContent=t[0];$('#tourB').innerHTML='<p style="margin:0">'+esc(t[1])+'</p>';$('#tourP').style.width=((tourI+1)/TOUR.length*100)+'%';$('#tourPrev').style.visibility=tourI?'visible':'hidden';$('#tourNext').textContent=tourI===TOUR.length-1?'Empezar':'Siguiente'}
