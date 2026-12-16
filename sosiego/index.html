@@ -146,9 +146,13 @@ details p,details li{margin-top:8px;font-size:15px}details ul{padding-left:20px}
 <label class="f" for="bkTxt">O pega aquí el texto del respaldo</label><textarea id="bkTxt"></textarea><div class="row" style="margin-top:8px"><button class="btn alt" id="bkLoad">Cargar texto</button></div><p class="note" id="bkMsg" aria-live="polite"></p>
 <div class="row" style="margin-top:8px"><button class="btn alt" id="xCode">Generar código de transferencia</button><button class="btn alt" id="xLoad">Cargar código</button></div><p class="note">Para pasar tus datos a otro dispositivo: genera el código, cópialo y pégalo en el otro con "Cargar código" (usa el cuadro de texto de arriba).</p>
 <h2>Para tu médico</h2><div class="row"><button class="btn alt" id="rpCopy">Copiar informe</button><button class="btn alt" id="rpDown">Descargar informe</button><button class="btn alt" id="csvDown">Descargar CSV</button></div>
-<h2>Perfil</h2><div class="row"><button class="btn alt" id="cfgProf">Editar mi perfil</button></div>
+<h2>Perfil y ayuda</h2><div class="row"><button class="btn alt" id="cfgProf">Editar mi perfil</button><button class="btn alt" id="cfgTour">Ver el tour</button><button class="btn alt" id="cfgNew">Novedades</button></div>
 <h2>Aviso importante</h2><p class="note" style="margin-top:0">Herramienta de relajación y registro, no es un dispositivo médico. No la uses al manejar. Línea de la Vida: 800 911 2000. Emergencias: 911.</p>
 <p class="note">Los sonidos se generan en tu dispositivo, sin descargas. Para frecuencias binaurales usa audífonos. En iPhone, el audio puede pausarse al bloquear la pantalla: deja la app abierta con la pantalla encendida o en brillo mínimo.</p></div></div>
+<div class="modal" id="mdTour" data-nobd="1" role="dialog" aria-modal="true" aria-labelledby="tourT"><div class="sheet"><p class="note" id="tourN" style="margin:0"></p><h2 id="tourT" style="margin:4px 0 6px"></h2><div id="tourB"></div><div class="pbar" style="margin:12px 0"><i id="tourP" style="width:0"></i></div>
+<label class="dayrow" style="margin:6px 0 12px;align-items:center"><input type="checkbox" id="tourOff"><span>No volver a mostrar este tour</span></label>
+<div class="row"><button class="btn alt" id="tourPrev">Anterior</button><button class="btn" id="tourNext">Siguiente</button><button class="btn alt" id="tourSkip">Cerrar</button></div></div></div>
+<div class="modal" id="mdNew" data-nobd="1" role="dialog" aria-modal="true" aria-labelledby="newT"><div class="sheet"><p class="note" style="margin:0">Actualización</p><h2 id="newT" style="margin:4px 0 8px">Novedades en Sosiego</h2><div id="newB"></div><div class="row" style="margin-top:14px"><button class="btn" id="newOk">Entendido</button></div></div></div>
 <div class="modal" id="mdProf"><div class="sheet"><h2 style="margin-top:0">Tu perfil</h2><p class="sub">Sirve para recomendarte contenido. Se guarda solo en este dispositivo.</p>
 <label class="f" for="pfGoal">Mi objetivo principal</label><select id="pfGoal"><option value="sueno">Dormir mejor</option><option value="ansiedad">Manejar ansiedad o estrés</option><option value="foco">Concentrarme</option><option value="habito">Crear un hábito de meditación</option></select>
 <label class="f">Mi problema de sueño (puedes elegir varios)</label><div class="row" id="pfPr"><button class="chip" data-pr="latencia">Tardo en dormirme</button><button class="chip" data-pr="despertares">Despierto de noche</button><button class="chip" data-pr="temprano">Despierto muy temprano</button><button class="chip" data-pr="turnos">Trabajo por turnos</button><button class="chip" data-pr="estres">Estrés o ansiedad</button><button class="chip" data-pr="ronquido">Ronquido o pausas al respirar</button></div>
@@ -441,6 +445,34 @@ function statsHTML(){const tot=S.sessions.reduce((a,s)=>a+s.min,0),n=S.sessions.
  ${Object.keys(by).length?`<p class="note">Por tipo: ${Object.entries(by).map(([k,v])=>esc(k)+' '+v+' min').join(' · ')}.</p>`:''}
  <h3 style="margin:10px 0 4px">Hitos</h3>${ms}
  <h3 style="margin:10px 0 4px">Desafíos</h3>${ch.map(([t,d,v,g])=>`<div style="margin:10px 0"><b>${t}</b> <span class="note">${Math.min(v,g)}/${g}${v>=g?' · Completado':''}</span><div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="${g}" aria-valuenow="${Math.min(v,g)}" aria-label="${t}"><i style="width:${Math.min(100,v/g*100).toFixed(0)}%"></i></div><p class="note" style="margin:2px 0 0">${d}</p></div>`).join('')}`}
+/* ---------- Tour y novedades ---------- */
+const APP_VER='5.0',FIRST=!S.cfg.ack;
+const TOUR=[
+['Bienvenido a Sosiego','Una app para descansar, dormir mejor y practicar atención plena. Funciona en tu teléfono, sin cuenta, y tus datos se quedan en tu dispositivo. Este recorrido dura menos de un minuto.'],
+['Inicio','Aquí ves una recomendación para ti según tu perfil y la hora, tu ritual nocturno, cómo te sientes hoy, tu racha y tu práctica: horas, hitos y desafíos con progreso.'],
+['Sonidos','Mezcla 17 sonidos de la naturaleza y ruido blanco, rosa o marrón, con volumen por capa. Guarda tus mezclas, usa el temporizador de apagado con fundido y deja sonando con la pantalla bloqueada.'],
+['Respirar','Ejercicios guiados de respiración con una esfera animada: calma, equilibrio y exhalación larga. Ajusta el ritmo y evita retener el aire si te mareas.'],
+['Meditar y dormir','Guías narradas, historias largas para dormir, música y un temporizador de meditación con campanas, fondo y presets. Busca por tema, filtra por duración y marca favoritas con la estrella.'],
+['Programa y cursos','Un programa de 7 días de higiene del sueño, tres cursos (mindfulness, ansiedad y turnos rotativos), descarga de pendientes, autoevaluaciones de insomnio y apnea, y recordatorios para tu calendario.'],
+['Diario del sueño','Registra cuándo te acostaste, cuánto tardaste en dormir y cuántas veces despertaste. Calcula tu eficiencia de sueño, detecta patrones y genera un informe para tu médico.'],
+['Seguimiento nocturno y alarma','Con el teléfono sobre el colchón, estima cuándo te dormiste y cuánto te moviste, y puede despertarte con suavidad. Es orientativo y la pantalla debe quedar encendida. Programa siempre una alarma de respaldo.'],
+['Tu perfil y tus datos','En Ajustes editas tu perfil, la voz, la apariencia y el sonido de fondo. Descarga un respaldo o genera un código para pasar tus datos a otro dispositivo. Sosiego no sustituye la atención médica.']
+];
+const NOVEDADES=[
+{v:'5.0',items:['Tour de bienvenida: puedes verlo otra vez desde Ajustes.','Temporizador de meditación con campanas de inicio, intermedia y final, fondo y presets.','Estadísticas, hitos y desafíos en Inicio.','Búsqueda, filtro por duración y favoritos en Meditar.','Perfil y recomendaciones "Para ti hoy", con retroalimentación después de cada sesión.','6 guías y 3 historias nuevas, 4 pistas de música y 3 cursos.','Alarma con audio real, modo "Solo alarma" y calibración de movimiento.','Código de transferencia entre dispositivos, informe para el médico y CSV del diario.']}
+];
+let tourI=0,tourDone=null;
+function tourShow(){const t=TOUR[tourI];$('#tourN').textContent='Paso '+(tourI+1)+' de '+TOUR.length;$('#tourT').textContent=t[0];$('#tourB').innerHTML='<p style="margin:0">'+esc(t[1])+'</p>';$('#tourP').style.width=((tourI+1)/TOUR.length*100)+'%';$('#tourPrev').style.visibility=tourI?'visible':'hidden';$('#tourNext').textContent=tourI===TOUR.length-1?'Empezar':'Siguiente'}
+function tourClose(){S.cfg.tourOff=$('#tourOff').checked;save();$('#mdTour').classList.remove('on');const f=tourDone;tourDone=null;if(f)f()}
+function tourOpen(cb){tourI=0;tourDone=cb||null;$('#tourOff').checked=!!S.cfg.tourOff;tourShow();$('#mdTour').classList.add('on')}
+$('#tourPrev').onclick=()=>{if(tourI>0){tourI--;tourShow()}};
+$('#tourNext').onclick=()=>{if(tourI<TOUR.length-1){tourI++;tourShow()}else tourClose()};
+$('#tourSkip').onclick=tourClose;
+function newsOpen(cb){const seen=S.cfg.seenVer,i=NOVEDADES.findIndex(n=>n.v===seen),L=i<0?NOVEDADES.slice(0,1):NOVEDADES.slice(0,i);
+ S.cfg.seenVer=APP_VER;save();if((!seen&&FIRST)||!L.length){if(cb)cb();return}
+ $('#newB').innerHTML=L.map(n=>`<h3 style="margin:8px 0 4px">Versión ${n.v}</h3><ul style="padding-left:20px">${n.items.map(x=>`<li style="margin:4px 0">${esc(x)}</li>`).join('')}</ul>`).join('');
+ $('#mdNew').classList.add('on');$('#newOk').onclick=()=>{$('#mdNew').classList.remove('on');if(cb)cb()}}
+function startup(){const prof=()=>{if(!S.prof)openProf()},news=()=>newsOpen(prof),tour=()=>{if(!S.cfg.tourOff)tourOpen(news);else news()};tour()}
 /* ---------- Inicio ---------- */
 function streak(){const ds=new Set([...S.sessions.map(s=>s.d),...S.sleep.map(s=>s.d),...S.gratitude.map(s=>s.d)]);let n=0;const d=new Date();if(!ds.has(dkey(d)))d.setDate(d.getDate()-1);while(ds.has(dkey(d))){n++;d.setDate(d.getDate()-1)}return n}
 const MOODS=['Tranquilo','Bien','Regular','Tenso','Agotado'];
@@ -650,7 +682,7 @@ function testVoice(alt){const d=$('#diag');if(!window.speechSynthesis){d.textCon
   setTimeout(()=>{if(!st)d.textContent=info+' · no inició en 2 s'},2000)},300)}
 $('#cfgTest').onclick=()=>testVoice(false);
 $('#miniStop').onclick=()=>{stopAllSound();guideStop();audioStop(true);breathStop();sleepSet(0);renderSounds();renderMed();updMini()};
-$$('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('on')}));
+$$('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m&&!m.dataset.nobd)m.classList.remove('on')}));
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('#selTheme').value=S.cfg.tm;$('#selTheme').onchange=e=>{S.cfg.tm=e.target.value;save();theme()};setInterval(theme,60000);
 $('#bkDown').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backupJSON()],{type:'application/json'}));a.download='sosiego-respaldo-'+dkey()+'.json';document.body.appendChild(a);a.click();a.remove();bkMsg('Respaldo generado. Guárdalo en Archivos.')}catch(e){bkMsg('No se pudo descargar. Usa Copiar respaldo.')}};
@@ -662,7 +694,7 @@ $('#csvDown').onclick=()=>bkMsg(dl('diario-sueno-'+dkey()+'.csv',csvTxt(),'text/
 $('#bkCopy').onclick=async()=>{try{await navigator.clipboard.writeText(backupJSON());bkMsg('Respaldo copiado. Pégalo en Notas.')}catch(e){$('#bkTxt').value=backupJSON();bkMsg('Copia el texto del cuadro y guárdalo.')}};
 $('#bkLoad').onclick=()=>importData($('#bkTxt').value);
 $('#bkFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>importData(r.result);r.readAsText(f)};
-$('#cfgProf').onclick=openProf;$('#ackOk').onclick=()=>{S.cfg.ack=true;save();$('#mdAck').classList.remove('on');if(!S.prof)openProf()};if(!S.cfg.ack)$('#mdAck').classList.add('on');else if(!S.prof)openProf();
+$('#cfgProf').onclick=openProf;$('#cfgTour').onclick=()=>{$('#mdCfg')&&0;document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'));tourOpen()};$('#cfgNew').onclick=()=>{document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'));const n=NOVEDADES[0];$('#newB').innerHTML=NOVEDADES.map(n=>`<h3 style="margin:8px 0 4px">Versión ${n.v}</h3><ul style="padding-left:20px">${n.items.map(x=>`<li style="margin:4px 0">${esc(x)}</li>`).join('')}</ul>`).join('');$('#mdNew').classList.add('on');$('#newOk').onclick=()=>$('#mdNew').classList.remove('on')};$('#ackOk').onclick=()=>{S.cfg.ack=true;save();$('#mdAck').classList.remove('on');startup()};if(!S.cfg.ack)$('#mdAck').classList.add('on');else startup();
 theme();renderAll();
 </script>
 </body>
