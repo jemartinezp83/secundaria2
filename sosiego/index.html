@@ -181,8 +181,10 @@ let VOICE=null;
 function loadVoices(){if(!window.speechSynthesis)return;const vs=speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang));
  const sel=$('#selVoice');sel.innerHTML=vs.length?vs.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join(''):'<option value="">Voz predeterminada</option>';
  const pref=vs.find(v=>v.name===S.cfg.voice)||vs.find(v=>/es[-_]MX/i.test(v.lang))||vs.find(v=>/es[-_]US/i.test(v.lang))||vs[0]||null;VOICE=pref;if(pref)sel.value=pref.name}
-if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
-function say(text,cb){if(!window.speechSynthesis){cb();return}const u=new SpeechSynthesisUtterance(text);u.lang=VOICE?VOICE.lang:'es-MX';if(VOICE)u.voice=VOICE;u.rate=S.cfg.rate;u.pitch=.92;u.onend=cb;u.onerror=cb;speechSynthesis.speak(u)}
+if(window.speechSynthesis){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;setTimeout(loadVoices,600);setTimeout(loadVoices,2000)}
+let CURU=null;
+function say(text,cb){if(!window.speechSynthesis){cb();return}unlockIOS();const go=()=>{const u=new SpeechSynthesisUtterance(text);u.lang=VOICE?VOICE.lang:'es-MX';if(VOICE)u.voice=VOICE;u.rate=S.cfg.rate;u.pitch=.92;u.volume=1;u.onend=cb;u.onerror=cb;CURU=u;speechSynthesis.speak(u)};
+ if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,250)}else go()}
 function build(arr,dp){const out=[];arr.forEach(x=>{if(typeof x==='number'){if(out.length)out[out.length-1][1]=x}else out.push([x,dp])});return out}
 const MED=[
 {id:'ansiedad',cat:'Calma rápida',t:'Calma en tres minutos',d:'Anclaje 5-4-3-2-1 para cortar la espiral de pensamientos',dp:4,s:["Detente un momento. Apoya los pies en el piso y siente el contacto.",3,"Inhala por la nariz, despacio. Exhala largo por la boca.",6,"Mira alrededor y nombra en voz baja cinco cosas que puedes ver.",12,"Ahora identifica cuatro cosas que puedes tocar. La ropa, la silla, tus manos.",12,"Escucha con atención y encuentra tres sonidos, cercanos o lejanos.",10,"Busca dos olores. Si no hay ninguno, imagina uno que te agrade.",8,"Nota un sabor en tu boca, uno solo.",6,"Inhala profundo y suelta el aire con un suspiro.",5,"Tu cuerpo está aquí, en este momento. Aquí estás a salvo.",5,"Cuando quieras, retoma lo que estabas haciendo, con un poco más de calma."]},
@@ -319,7 +321,7 @@ $('#selBg').value=S.cfg.bg;$('#selBg').onchange=e=>{S.cfg.bg=e.target.value;save
 $('#rngRate').value=S.cfg.rate;$('#rngRate').oninput=e=>{S.cfg.rate=+e.target.value;save()};
 $('#chkWake').value=S.cfg.wake;$('#chkWake').onchange=e=>{S.cfg.wake=e.target.value;save()};
 $('#selVoice').onchange=e=>{S.cfg.voice=e.target.value;VOICE=speechSynthesis.getVoices().find(v=>v.name===e.target.value)||VOICE;save()};
-$('#cfgTest').onclick=()=>{if(window.speechSynthesis){speechSynthesis.cancel();say('Respira hondo. Estás en un buen lugar para descansar.',()=>{})}};
+$('#cfgTest').onclick=()=>{ac();if(window.speechSynthesis)say('Respira hondo. Estás en un buen lugar para descansar.',()=>{})};
 $('#miniStop').onclick=()=>{stopAllSound();guideStop();breathStop();sleepSet(0);renderSounds();renderMed();updMini()};
 $$('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('on')}));
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
