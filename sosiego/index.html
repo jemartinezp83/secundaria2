@@ -90,6 +90,13 @@ details p,details li{margin-top:8px;font-size:15px}details ul{padding-left:20px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .dayrow{display:flex;gap:10px;align-items:flex-start}
 .dayrow input{width:24px;height:24px;accent-color:var(--acc);margin-top:2px;flex:none}
+#nt{position:fixed;inset:0;z-index:30;background:#05080c;color:#cfd8dc;display:none;flex-direction:column;gap:12px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));overflow-y:auto}
+#nt.on{display:flex}#nt h1,#nt h2{color:#e8eef0}#nt .sub,#nt .note{color:#9fb0b6}
+#nt .chip{background:#0f1a22;color:#cfd8dc;border-color:#25384a}#nt .chip.on{background:#2b7a78;color:#fff;border-color:#2b7a78}
+#nt input,#nt select{background:#0f1a22;color:#e8eef0;border-color:#25384a;color-scheme:dark}
+#nt .btn{background:#2b7a78;color:#fff}#nt .btn.alt{background:#16222e;color:#9fd6d3}#nt .btn.warm{background:#3a2b1b;color:#e0a15f}
+#ntClock{font:600 64px var(--disp);text-align:center;color:#6f8890;letter-spacing:2px;margin-top:12vh}
+#nt svg text{fill:#9fb0b6}
 </style>
 </head>
 <body>
@@ -116,6 +123,7 @@ details p,details li{margin-top:8px;font-size:15px}details ul{padding-left:20px}
   <button data-v="diario"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2V4zM9 9h6M9 13h6"/></svg>Diario</button>
 </nav>
 </div>
+<div id="nt" role="dialog" aria-label="Seguimiento nocturno"></div>
 <div class="modal" id="mdAck"><div class="sheet"><h2 style="margin-top:0">Antes de empezar</h2>
 <p>Sosiego es una herramienta de relajación y registro. No diagnostica ni trata enfermedades y no sustituye a un médico o terapeuta.</p>
 <p style="margin-top:8px">No la uses mientras manejas ni operas maquinaria: las guías inducen relajación y sueño.</p>
@@ -126,6 +134,7 @@ details p,details li{margin-top:8px;font-size:15px}details ul{padding-left:20px}
 <div class="modal" id="mdCfg"><div class="sheet"><h2 style="margin-top:0">Ajustes</h2>
 <label class="f" for="selVoice">Voz de las guías</label><select id="selVoice"></select>
 <label class="f" for="rngRate">Velocidad de la voz</label><input type="range" id="rngRate" min="0.6" max="1.1" step="0.05" value="0.85">
+<label class="f" for="selNarr">Narración</label><select id="selNarr"><option value="rec">Grabada (voz neuronal)</option><option value="tts">Voz del dispositivo</option></select>
 <label class="f" for="selBg">Sonido de fondo en guías</label><select id="selBg"></select>
 <label class="f" for="selTheme">Apariencia</label><select id="selTheme"><option value="claro">Claro siempre</option><option value="sesiones">Claro; noche solo en sesiones de sueño</option><option value="auto">Automático (noche de 20:00 a 6:00 y sesiones)</option><option value="noche">Noche siempre</option></select>
 <label class="f" for="chkWake">Mantener pantalla encendida</label><select id="chkWake"><option value="0">No</option><option value="1">Sí, durante sesiones</option></select>
@@ -136,15 +145,16 @@ details p,details li{margin-top:8px;font-size:15px}details ul{padding-left:20px}
 <label class="f" for="bkTxt">O pega aquí el texto del respaldo</label><textarea id="bkTxt"></textarea><div class="row" style="margin-top:8px"><button class="btn alt" id="bkLoad">Cargar texto</button></div><p class="note" id="bkMsg" aria-live="polite"></p>
 <h2>Aviso importante</h2><p class="note" style="margin-top:0">Herramienta de relajación y registro, no es un dispositivo médico. No la uses al manejar. Línea de la Vida: 800 911 2000. Emergencias: 911.</p>
 <p class="note">Los sonidos se generan en tu dispositivo, sin descargas. Para frecuencias binaurales usa audífonos. En iPhone, el audio puede pausarse al bloquear la pantalla: deja la app abierta con la pantalla encendida o en brillo mínimo.</p></div></div>
+<script src="stories.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* ---------- Almacenamiento (por dispositivo) ---------- */
-const DEFCFG={rate:.85,voice:'',bg:'',wake:'0',theme:'light',tm:'',ack:false,pace:1};
-let S={sessions:[],sleep:[],gratitude:[],moods:{},prog:{},dump:[],tests:[],cfg:Object.assign({},DEFCFG)};
+const DEFCFG={rate:.85,voice:'',bg:'',wake:'0',theme:'light',tm:'',ack:false,pace:1,narr:'rec'};
+let S={sessions:[],sleep:[],gratitude:[],moods:{},prog:{},dump:[],tests:[],mixes:[],pos:{},nights:[],cfg:Object.assign({},DEFCFG)};
 try{const r=localStorage.getItem('sosiego.v1');if(r){const o=JSON.parse(r);S=Object.assign(S,o);S.cfg=Object.assign({},DEFCFG,o.cfg||{})}}catch(e){}
-function normalize(){if(!S.cfg.tm)S.cfg.tm=S.cfg.theme==='night'?'noche':'sesiones';['sessions','sleep','gratitude','dump','tests'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});if(!S.prog||typeof S.prog!=='object')S.prog={};if(!S.moods)S.moods={};S.sleep.forEach(s=>{if(s.tstM===undefined){s.tstM=Math.round((s.h||0)*60);s.tibM=s.tstM;s.legacy=true}})}
+function normalize(){if(!S.cfg.tm)S.cfg.tm=S.cfg.theme==='night'?'noche':'sesiones';['sessions','sleep','gratitude','dump','tests','mixes','nights'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});if(!S.prog||typeof S.prog!=='object')S.prog={};if(!S.moods)S.moods={};if(!S.pos)S.pos={};S.sleep.forEach(s=>{if(s.tstM===undefined){s.tstM=Math.round((s.h||0)*60);s.tibM=s.tstM;s.legacy=true}})}
 normalize();
 function save(){try{localStorage.setItem('sosiego.v1',JSON.stringify(S))}catch(e){}}
 const dkey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -225,14 +235,11 @@ const MED=[
 {id:'preocup',cat:'Dormir',t:'Pensamientos acelerados',d:'Distanciarte de los pensamientos cuando no te dejan dormir',dp:6,s:["Si tu mente va muy rápido, no intentes detenerla. Eso suele hacerla correr más.",6,"Imagina que los pensamientos son hojas sobre un arroyo. Las ves pasar, no las atrapas.",12,"Cuando aparezca una preocupación, ponle una etiqueta: planeando, recordando o preocupándome.",14,"Luego regresa a sentir el peso del cuerpo sobre la cama.",12,"Si el pensamiento es importante, dile: mañana lo atiendo. Anótalo si te ayuda y vuelve a descansar.",14,"No necesitas dormirte. Solo descansar ya le hace bien a tu cuerpo.",14,"Exhala largo, más largo que la inhalación, varias veces.",24,"Deja pasar las hojas. No hay nada que resolver ahora.",30]},
 {id:'manana',cat:'Meditar',t:'Empezar el día con intención',d:'Arrancar el día con claridad',dp:5,s:["Antes de levantarte, respira profundo tres veces y estira los brazos sobre la cabeza.",14,"Pregúntate cómo llegas hoy, sin juzgar la respuesta.",10,"Elige una cosa que sea importante para ti hoy. Solo una.",12,"Imagina cómo quieres sentirte al hacerla: con paciencia, con atención, con ánimo.",12,"Piensa en una dificultad posible y en cómo la recibirás con calma.",12,"Inhala la energía del día y exhala lo que no necesitas.",10,"Cuando estés listo, levántate despacio. Hoy empiezas con intención."]}
 ];
-const STO=[
-{id:'faro',cat:'Historias',t:'El faro de la bahía',d:'Una noche tranquila junto al mar',dp:5,s:["Esta es una historia para dormir. No hace falta seguirla con atención. Deja que te acompañe.",6,"Al final de un sendero de piedra, sobre un acantilado bajo, hay un viejo faro blanco.",5,"Anochece. El cielo pasa del naranja al azul, y del azul a un violeta profundo.",5,"Caminas despacio por el sendero. La arena tibia todavía guarda el calor del día.",6,"Abajo, las olas llegan y se retiran, con un ritmo lento que ya conoces.",6,"En la puerta del faro hay una llave colgada de un clavo. Siempre estuvo ahí para quien la necesitara.",5,"Subes por la escalera de caracol. Cada peldaño es ancho, de madera suave, y se siente firme.",6,"Arriba, una habitación pequeña con una manta gruesa y una ventana redonda frente al mar.",6,"Te sientas. La luz del faro gira despacio y pasa sobre el agua, una vez, y otra, y otra.",8,"Con cada giro, el mar parece más quieto. Con cada giro, tu respiración se hace más larga.",8,"Te envuelves en la manta. Huele a sal, a madera y a tiempo bien guardado.",7,"Escuchas el mar. Llega, se retira. Llega, se retira.",10,"Nadie te espera esta noche. Nada te reclama. La luz cuida el agua, y tú descansas.",10,"Los ojos pesan. La luz gira una vez más, y el mar, a lo lejos, sigue respirando contigo.",15]},
-{id:'luci',cat:'Historias',t:'El bosque de las luciérnagas',d:'Un paseo lento bajo árboles altos',dp:5,s:["Ponte cómodo. Esta historia es para soltar el día, sin prisa.",6,"Hay un bosque donde la noche es tibia y huele a tierra húmeda y a hojas.",6,"Entras por un camino ancho. El suelo es blando, cubierto de musgo.",6,"Los árboles son altos y viejos, y sus ramas forman un techo que filtra la luz de la luna.",7,"Pronto aparece una chispa pequeña, verdosa. Luego otra. Luego muchas.",6,"Son luciérnagas. Se encienden y se apagan sin ruido, como si respiraran al mismo compás.",8,"Sigues caminando y ellas te acompañan, a una distancia amable.",6,"Llegas a un claro con un tronco caído, ancho como una cama. Te sientas y luego te recuestas.",7,"La corteza guarda el calor del día. Arriba, entre las ramas, se ven estrellas.",8,"Escuchas un arroyo lejano y el roce suave del viento entre las hojas.",8,"Las luciérnagas se encienden más despacio. Y más despacio. Y más despacio.",10,"Tu cuerpo se hunde en el tronco, firme y tibio. No hay nada que hacer en este bosque salvo estar.",12,"Una última chispa verde se apaga. La noche te cobija, y duermes.",15]},
-{id:'tren',cat:'Historias',t:'El tren nocturno',d:'Un viaje largo, sin destino y sin prisa',dp:5,s:["Es hora de dejar el día. Respira y escucha esta historia sin esfuerzo.",6,"Subes a un tren que sale de noche y que nunca llega tarde, porque no tiene hora de llegada.",7,"Tu compartimento tiene un asiento ancho, una lámpara tenue y una cortina azul.",6,"El tren arranca con un movimiento suave y empieza a mecerte, de lado a lado.",7,"Por la ventana pasan campos oscuros, luces lejanas de casas donde alguien también se prepara para dormir.",8,"El ruido de las ruedas marca un compás constante, un, dos, un, dos, como un latido tranquilo.",8,"Alguien dejó sobre el asiento una manta ligera y una taza de té que todavía no se enfría.",7,"Bebes un sorbo. El calor baja por el pecho y se reparte en los brazos.",8,"Cruzas un puente largo sobre un río plateado. Luego un túnel, y luego otra vez la noche abierta.",8,"Cada kilómetro deja algo atrás: un pendiente, una preocupación, una frase que repetías.",10,"El tren sigue, y tú sigues el compás, un, dos, un, dos.",10,"Los párpados pesan. La cortina se mece. El mundo avanza solo, y tú puedes soltarte.",15]}
-];
+const STO=(window.LONG||[]).slice();
+let AUD={};
 const G={run:false,items:[],i:0,tok:0,timer:null,paused:false,m:null,t0:0,bgOwn:false,total:0};
-function estMin(m){let sec=0;build(m.s,m.dp).forEach(([t,p])=>{sec+=t.split(/\s+/).length/(2.4*S.cfg.rate/.85)+p*S.cfg.pace});return Math.max(1,Math.round(sec/60))}
-function guideStart(m){guideStop(true);G.m=m;G.items=build(m.s,m.dp).map(([t,p])=>[t,Math.round(p*S.cfg.pace)]);if(m.cat!=='Historias')G.items.unshift(['Puedes mantener los ojos abiertos, fijando la mirada en un punto, o cerrarlos si te resulta cómodo.',3]);G.cur='';G.i=0;G.run=true;G.paused=false;G.t0=Date.now();G.total=G.items.length;G.tok++;wake();
+function estMin(m){if(AUD[m.id]&&S.cfg.narr!=='tts')return Math.max(1,Math.round(AUD[m.id].min));let sec=0;build(m.s,m.dp).forEach(([t,p])=>{sec+=t.split(/\s+/).length/(2.4*S.cfg.rate/.85)+p*S.cfg.pace});return Math.max(1,Math.round(sec/60))}
+function guideStart(m){if(AUD[m.id]&&S.cfg.narr!=='tts'){guideStop(true);audioStart(m);return}audioStop(true);guideStop(true);G.m=m;G.items=build(m.s,m.dp).map(([t,p])=>[t,Math.round(p*S.cfg.pace)]);if(m.cat!=='Historias')G.items.unshift(['Puedes mantener los ojos abiertos, fijando la mirada en un punto, o cerrarlos si te resulta cómodo.',3]);G.cur='';G.i=0;G.run=true;G.paused=false;G.t0=Date.now();G.total=G.items.length;G.tok++;wake();
  if(S.cfg.bg&&SND[S.cfg.bg]&&!LAY[S.cfg.bg]){layerOn(S.cfg.bg,.35);G.bgOwn=true}else G.bgOwn=false;updMini();renderGuide();step()}
 function step(){if(!G.run||G.paused)return;const tk=G.tok;if(G.i>=G.items.length){guideDone();return}
  const [txt,p]=G.items[G.i++];G.cur=txt;const rd=$('#gText');if(rd)rd.textContent=txt;const pb=$('#gBar');if(pb)pb.style.width=(G.i/G.total*100)+'%';
@@ -248,10 +255,10 @@ function unwake(){try{if(WL){WL.release();WL=null}}catch(e){}}
 /* ---------- Temporizador de sueño ---------- */
 let SLP={end:0,id:null,min:0};
 function sleepSet(min){clearInterval(SLP.id);if(!min){SLP={end:0,id:null,min:0};updMini();return}SLP.min=min;SLP.end=Date.now()+min*60000;SLP.id=setInterval(sleepTick,1000);sleepTick()}
-function sleepTick(){const left=SLP.end-Date.now();if(left<=0){clearInterval(SLP.id);SLP.end=0;if(ctx&&master)master.gain.setTargetAtTime(0,ctx.currentTime,.3);setTimeout(()=>{stopAllSound();guideStop();breathStop(true);if(ctx&&master)master.gain.value=masterVol;S.sessions.push({d:dkey(),t:Date.now(),kind:'sueño',name:'Sesión de sueño',min:SLP.min});save();renderHome();renderDiary();renderMed();updMini()},1200);return}
- if(left<30000&&ctx&&master)master.gain.setTargetAtTime(masterVol*left/30000,ctx.currentTime,.5);const l=$('#timerLeft');if(l)l.textContent='Quedan '+fmt(left);updMini()}
+function sleepTick(){const left=SLP.end-Date.now();if(left<=0){clearInterval(SLP.id);SLP.end=0;if(ctx&&master)master.gain.setTargetAtTime(0,ctx.currentTime,.3);setTimeout(()=>{stopAllSound();guideStop();audioStop(true);breathStop(true);if(ctx&&master)master.gain.value=masterVol;S.sessions.push({d:dkey(),t:Date.now(),kind:'sueño',name:'Sesión de sueño',min:SLP.min});save();renderHome();renderDiary();renderMed();updMini()},1200);return}
+ if(left<30000){if(ctx&&master)master.gain.setTargetAtTime(masterVol*left/30000,ctx.currentTime,.5);if(NAC&&!NA.paused)NA.volume=Math.max(0,Math.min(1,left/30000))}const l=$('#timerLeft');if(l)l.textContent='Quedan '+fmt(left);updMini()}
 const fmt=ms=>{const s=Math.ceil(ms/1000),m=Math.floor(s/60);return m+':'+String(s%60).padStart(2,'0')};
-function updMini(){theme();const n=Object.keys(LAY).length,tx=[];if(n)tx.push(n+(n===1?' sonido activo':' sonidos activos'));if(G.run)tx.push('guía en curso');if(SIL.run)tx.push('meditación en silencio');if(SLP.end)tx.push('apagado en '+fmt(SLP.end-Date.now()));
+function updMini(){theme();const n=Object.keys(LAY).length,tx=[];if(n)tx.push(n+(n===1?' sonido activo':' sonidos activos'));if(G.run||(NAC&&!NA.paused))tx.push('guía en curso');if(SIL.run)tx.push('meditación en silencio');if(SLP.end)tx.push('apagado en '+fmt(SLP.end-Date.now()));
  $('#mini').classList.toggle('on',tx.length>0);$('#miniTxt').textContent=tx.join(' · ')}
 /* ---------- Respiración ---------- */
 const PAT=[
@@ -283,6 +290,8 @@ function renderSounds(){const v=$('#v-sonidos');
  v.innerHTML=`<h1>Mezclador de sonidos</h1><p class="sub">Combina capas y ajusta cada volumen. Todo se genera en tu dispositivo.</p>
  <div class="row" id="presets">${PRESETS.map((p,i)=>`<button class="chip" data-i="${i}">${esc(p[0])}</button>`).join('')}</div>
  <div class="grid" style="margin-top:12px">${Object.entries(SND).map(([k,s])=>{const on=!!LAY[k];return `<div class="tile ${on?'on':''}"><button data-k="${k}" style="all:unset;cursor:pointer;display:block;width:100%" aria-pressed="${on}"><span style="font-weight:700">${esc(s.n)}</span><br><small>${esc(s.d)}</small></button>${on?`<input type="range" min="0.05" max="1" step="0.05" value="${LAY[k].vol}" data-v="${k}" aria-label="Volumen de ${esc(s.n)}">`:''}</div>`}).join('')}</div>
+ <h2>Mis mezclas</h2><div class="row" id="mixes">${S.mixes.map((x,i)=>`<span class="row" style="gap:0"><button class="chip" data-mx="${i}">${esc(x.n)}</button><button class="chip" data-mxd="${i}" aria-label="Borrar ${esc(x.n)}">×</button></span>`).join('')||'<span class="note" style="margin:0">Aún no guardas ninguna.</span>'}</div>
+ <div class="row" style="margin-top:8px"><input type="text" id="mixName" placeholder="Nombre de la mezcla" style="flex:1;min-width:0"><button class="btn alt" id="mixSave">Guardar actual</button></div>
  <label class="f" for="mv">Volumen general</label><input type="range" id="mv" min="0.1" max="1" step="0.05" value="${masterVol}" style="width:100%">
  <div class="row" style="margin-top:14px"><button class="btn warm" id="bTimer">Temporizador de sueño</button><button class="btn alt" id="bStop">Silenciar todo</button></div>
  <p class="note">Las frecuencias binaurales requieren audífonos y su efecto en el sueño tiene evidencia limitada y mixta. Ningún sonido trata el insomnio.</p>`;
@@ -290,23 +299,46 @@ function renderSounds(){const v=$('#v-sonidos');
  $$('.tile [data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;ac();LAY[k]?layerOff(k):layerOn(k);renderSounds();updMini()});
  $$('.tile [data-v]').forEach(r=>r.oninput=()=>layerVol(r.dataset.v,+r.value));
  $('#mv').oninput=e=>{masterVol=+e.target.value;if(master)master.gain.value=masterVol};
+ $('#mixSave').onclick=()=>{const n=$('#mixName').value.trim().slice(0,24),ks=Object.keys(LAY);if(!n||!ks.length){$('#mixName').placeholder='Activa sonidos y escribe un nombre';return}S.mixes=S.mixes.filter(x=>x.n!==n);S.mixes.push({n,l:Object.fromEntries(ks.map(k=>[k,LAY[k].vol]))});save();renderSounds()};
+ $$('[data-mx]').forEach(b=>b.onclick=()=>{ac();applyPreset(S.mixes[+b.dataset.mx].l)});$$('[data-mxd]').forEach(b=>b.onclick=()=>{S.mixes.splice(+b.dataset.mxd,1);save();renderSounds()});
  $('#bTimer').onclick=openTimer;$('#bStop').onclick=()=>{stopAllSound();renderSounds()}}
 function openTimer(){const c=$('#timerChips');c.innerHTML=[15,30,45,60,90].map(m=>`<button class="chip ${SLP.min===m&&SLP.end?'on':''}" data-t="${m}">${m} min</button>`).join('')+'<button class="chip" data-t="0">Sin temporizador</button>';
  $$('#timerChips .chip').forEach(b=>b.onclick=()=>{sleepSet(+b.dataset.t);openTimer()});$('#timerLeft').textContent=SLP.end?'Quedan '+fmt(SLP.end-Date.now()):'';$('#mdTimer').classList.add('on')}
 /* ---------- Meditar ---------- */
 let medFilter='Todo';
-function renderMed(){const v=$('#v-meditar');if(SIL.run){renderSilRun();return}if(G.run){renderGuide();return}const all=[...MED,...STO],cats=['Todo','Calma rápida','Meditar','Dormir','Historias'];
+function renderMed(){const v=$('#v-meditar');if(SIL.run){renderSilRun();return}if(NAC){renderAudio();return}if(G.run){renderGuide();return}const all=[...MED,...STO],cats=['Todo','Calma rápida','Meditar','Dormir','Historias'];
  v.innerHTML=`<h1>Meditar y dormir</h1><p class="sub">Guías con voz y pausas. Si hay sonido activo, se mezcla con la guía.</p>
  <div class="row" style="margin-bottom:10px"><span class="note" style="margin:0 6px 0 0">Duración de pausas:</span>${[[1,'Normal'],[2,'×2'],[3,'×3'],[5,'×5']].map(([v,l])=>`<button class="chip ${S.cfg.pace===v?'on':''}" data-pace="${v}">${l}</button>`).join('')}</div>
  <button class="item" id="mSilent" style="margin-bottom:12px"><div><b>Meditación en silencio</b><span>Temporizador con campana, sin voz</span></div></button>
  <div class="row">${cats.map(c=>`<button class="chip ${c===medFilter?'on':''}" data-c="${c}">${c}</button>`).join('')}</div>
- <div class="list" style="margin-top:12px">${all.filter(m=>medFilter==='Todo'||m.cat===medFilter).map(m=>`<button class="item" data-id="${m.id}"><div><b>${esc(m.t)}</b><span>${esc(m.d)}</span></div><span class="tag">${estMin(m)} min</span></button>`).join('')}</div>
+ <div class="list" style="margin-top:12px">${all.filter(m=>medFilter==='Todo'||m.cat===medFilter).map(m=>`<button class="item" data-id="${m.id}"><div><b>${esc(m.t)}</b><span>${esc(m.d)}</span></div><span class="tag">${AUD[m.id]&&S.cfg.narr!=='tts'?'Narrada · ':''}${estMin(m)} min</span></button>`).join('')}</div>
  ${window.speechSynthesis?'':'<p class="note">Este navegador no tiene síntesis de voz: las guías se mostrarán solo como texto.</p>'}`;
  $$('[data-c]').forEach(b=>b.onclick=()=>{medFilter=b.dataset.c;renderMed()});
  $$('[data-pace]').forEach(b=>b.onclick=()=>{S.cfg.pace=+b.dataset.pace;save();renderMed()});$('#mSilent').onclick=renderSilent;
  $$('.item[data-id]').forEach(b=>b.onclick=()=>{ac();guideStart(all.find(m=>m.id===b.dataset.id))})}
 function renderGuide(){const m=G.m;$('#v-meditar').innerHTML=`<div id="guide"><h1>${esc(m.t)}</h1><p class="sub">${esc(m.d)}</p><div class="reader" id="gText" aria-live="polite">${esc(G.cur||"…")}</div><div class="bar"><i id="gBar" style="width:${(G.i/(G.total||1)*100).toFixed(0)}%"></i></div><div class="row"><button class="btn" id="gPause">Pausar</button><button class="btn alt" id="gStop">Terminar</button><button class="btn warm" id="gTimer">Temporizador</button></div></div>`;
  $('#gPause').onclick=guidePause;$('#gStop').onclick=()=>guideStop();$('#gTimer').onclick=openTimer}
+/* ---------- Narración grabada ---------- */
+fetch('audio/manifest.json').then(r=>r.json()).then(j=>{AUD=j;renderMed();renderHome()}).catch(()=>{});
+const NA=new Audio();NA.preload='auto';NA.setAttribute('playsinline','');let NAC=null,NAmax=0;
+function audioStart(m){unlockIOS();try{if(SA)SA.pause()}catch(e){}NAC=m;NAmax=0;wake();NA.src='audio/'+m.id+'.mp3';NA.volume=1;const from=S.pos[m.id]||0;
+ NA.onloadedmetadata=()=>{if(from>20&&from<NA.duration-30)NA.currentTime=from};const p=NA.play();if(p&&p.catch)p.catch(()=>{});
+ if(S.cfg.bg&&SND[S.cfg.bg]&&!LAY[S.cfg.bg]){ac();layerOn(S.cfg.bg,.3);G.bgOwn=true;G.bgA=true}
+ if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:m.t,artist:'Sosiego',album:m.cat});const ms=navigator.mediaSession;ms.setActionHandler('play',()=>NA.play());ms.setActionHandler('pause',()=>NA.pause());ms.setActionHandler('seekbackward',()=>{NA.currentTime=Math.max(0,NA.currentTime-15)});ms.setActionHandler('seekforward',()=>{NA.currentTime=Math.min(NA.duration,NA.currentTime+15)});ms.setActionHandler('stop',()=>audioStop())}catch(e){}}
+ updMini();renderAudio()}
+NA.ontimeupdate=()=>{if(!NAC)return;NAmax=Math.max(NAmax,NA.currentTime);const b=$('#aBar'),t=$('#aTime');if(b&&!b.dataset.drag){b.max=NA.duration||1;b.value=NA.currentTime}if(t)t.textContent=fmt((NA.duration-NA.currentTime)*1000)+' restantes'};
+NA.onplay=()=>{updMini();const b=$('#aPlay');if(b)b.textContent='Pausar'};
+NA.onpause=()=>{if(NAC&&!NA.ended)S.pos[NAC.id]=NA.currentTime;save();updMini();const b=$('#aPlay');if(b)b.textContent='Continuar'};
+NA.onended=()=>{if(!NAC)return;const m=NAC;delete S.pos[m.id];audioStop(false,true)};
+function audioStop(silent,done){if(!NAC)return;const m=NAC,min=NAmax/60;NAC=null;NA.pause();if(G.bgA){layerOff(S.cfg.bg);G.bgA=false}unwake();if(!done&&NAmax>20)S.pos[m.id]=NAmax;if(min>=1)logSession(m.cat==='Historias'?'historia':'meditación',m.t,min);save();updMini();
+ if(!silent){$('#v-meditar').innerHTML=done?`<div class="card"><h2 style="margin-top:0">Sesión completada</h2><p class="sub">${esc(m.t)}: ${Math.round(min)} min registrados.</p><button class="btn" id="aOk">Volver</button></div>`:'';if(done)$('#aOk').onclick=renderMed;else renderMed()}}
+function renderAudio(){const m=NAC;$('#v-meditar').innerHTML=`<h1>${esc(m.t)}</h1><p class="sub">${esc(m.d)}</p>${m.cat!=='Historias'?'<p class="note" style="margin:0 0 10px">Puedes mantener los ojos abiertos, fijando la mirada en un punto, o cerrarlos si te resulta cómodo.</p>':''}
+ <div class="card" style="text-align:center"><div class="phase" id="aTime" style="font-size:22px">…</div><input type="range" id="aBar" min="0" max="${NA.duration||1}" step="1" value="${NA.currentTime||0}" style="width:100%;margin:12px 0" aria-label="Posición de la narración">
+ <div class="row" style="justify-content:center"><button class="btn alt" id="aBack">−15 s</button><button class="btn" id="aPlay" style="min-width:130px">${NA.paused?'Continuar':'Pausar'}</button><button class="btn alt" id="aFwd">+15 s</button></div></div>
+ <div class="row" style="margin-top:12px"><button class="btn alt" id="aEnd">Terminar</button><button class="btn warm" id="aTimer">Temporizador</button></div>
+ <p class="note">La narración continúa con la pantalla bloqueada en la mayoría de los teléfonos. Los sonidos de fondo dependen de tu navegador.</p>`;
+ $('#aPlay').onclick=()=>{NA.paused?NA.play():NA.pause()};$('#aBack').onclick=()=>{NA.currentTime=Math.max(0,NA.currentTime-15)};$('#aFwd').onclick=()=>{NA.currentTime=Math.min(NA.duration||0,NA.currentTime+15)};
+ const b=$('#aBar');b.oninput=()=>{b.dataset.drag=1};b.onchange=()=>{NA.currentTime=+b.value;delete b.dataset.drag};$('#aEnd').onclick=()=>audioStop();$('#aTimer').onclick=openTimer;NA.ontimeupdate()}
 /* ---------- Meditación en silencio ---------- */
 const SIL={run:false,tok:0,end:0,min:10,iv:0,t0:0};
 function bell(){if(!ac())return;const c=ctx.currentTime;[1,2.76,5.4].forEach((m,i)=>burst(master,c,246*m,7-i*2,.2/(i+1)))}
@@ -359,6 +391,7 @@ function renderDiary(){const v=$('#v-diario'),all=S.sleep.filter(s=>!s.legacy),l
  const bars=last.map((s,i)=>{const hh=Math.min(s.tstM/60,10)/10*(H-34);return `<rect x="${i*bw+8}" y="${H-22-hh}" width="${bw-16}" height="${hh}" rx="5" fill="${s.tstM>=420?'var(--acc)':'var(--warm)'}"/><text x="${i*bw+bw/2}" y="${H-8}" text-anchor="middle">${s.d.slice(8)}/${s.d.slice(5,7)}</text><text x="${i*bw+bw/2}" y="${H-26-hh}" text-anchor="middle">${(s.tstM/60).toFixed(1)}</text>`}).join('');
  const L=all.slice(-7),al=alerts(L),mood=S.moods[dkey()];
  v.innerHTML=`<h1>Diario de sueño</h1><p class="sub">Registra cada mañana. Con una semana de datos ya se ven patrones útiles.</p>
+ <div class="card" style="margin-bottom:12px"><b>Seguimiento nocturno <span class="tag">experimental</span></b><p class="sub" style="margin:6px 0 10px">Usa el movimiento y el ruido para estimar cuándo te dormiste y cuántas veces te despertaste. También puede despertarte con suavidad. No es un estudio del sueño.</p><button class="btn warm" id="ntOpen">Abrir</button></div>
  <div class="card"><b>Anoche</b>
  <div class="two"><div><label class="f" for="sBed">Me acosté a las</label><input type="time" id="sBed" value="${tdy.bed||'23:00'}"></div><div><label class="f" for="sSol">Tardé en dormirme (min)</label><input class="num" type="number" inputmode="numeric" min="0" max="600" id="sSol" value="${tdy.sol??15}"></div></div>
  <div class="two"><div><label class="f" for="sWaso">Despierto de noche (min)</label><input class="num" type="number" inputmode="numeric" min="0" max="600" id="sWaso" value="${tdy.waso??0}"></div><div><label class="f" for="sWk">Desperté a las</label><input type="time" id="sWk" value="${tdy.wake||'06:30'}"></div></div>
@@ -378,12 +411,68 @@ function renderDiary(){const v=$('#v-diario'),all=S.sleep.filter(s=>!s.legacy),l
  <h2>Actividad reciente</h2><div class="list">${S.sessions.slice(-5).reverse().map(s=>`<div class="item" style="cursor:default"><div><b>${esc(s.name)}</b><span>${s.d} · ${esc(s.kind)}</span></div><span class="tag">${s.min} min</span></div>`).join('')||'<p class="sub">Tus sesiones aparecerán aquí.</p>'}</div>`;
  $$('#sQ .chip').forEach(b=>b.onclick=()=>{sq=+b.dataset.q;$$('#sQ .chip').forEach(x=>x.classList.toggle('on',x===b))});
  $$('#sFl .chip').forEach(b=>b.onclick=()=>{FL[b.dataset.f]=!FL[b.dataset.f];b.classList.toggle('on',FL[b.dataset.f])});
+ $('#ntOpen').onclick=ntOpen;
  $('#sSave').onclick=()=>{const m=$('#sMsg'),bad=t=>{m.textContent=t;m.style.display='block'};const e={bed:$('#sBed').value,wake:$('#sWk').value,up:$('#sUp').value||$('#sWk').value,sol:Math.max(0,+$('#sSol').value||0),waso:Math.max(0,+$('#sWaso').value||0),nap:Math.max(0,+$('#sNap').value||0)};
   if(!e.bed||!e.wake)return bad('Escribe la hora en que te acostaste y la hora en que despertaste.');
   if(e.bed===e.wake)return bad('La hora de acostarte y la de despertar son iguales. Revisa los datos.');const c=calc(e);
   if(c.win>16*60)return bad('Más de 16 h en cama. Revisa las horas.');if(e.sol+e.waso>c.win)return bad('La latencia y los despertares suman más que el tiempo en cama. Revisa los minutos.');
   S.sleep=S.sleep.filter(x=>x.d!==dkey());S.sleep.push(Object.assign({d:dkey(),q:sq,caf:FL.caf,alc:FL.alc,pan:FL.pan,n:$('#sNote').value.trim(),tibM:c.tib,tstM:c.tst,se:c.se},e));S.sleep.sort((x,y)=>x.d<y.d?-1:1);save();renderDiary();renderHome()};
  $('#gSave').onclick=()=>{const t=$('#gTxt').value.trim();if(!t)return;S.gratitude.push({d:dkey(),t});save();renderDiary();renderHome()}}
+/* ---------- Seguimiento nocturno y despertar suave ---------- */
+const NT={on:false,t0:0,min:[],mov:0,mot:false,mic:false,stream:null,an:null,buf:null,iv:null,last:null,tick:0,rs:0,rx:-120,ctxN:null,wl:null,al:{on:false,t:'06:30',w:30,ring:false,iv:null,t0:0,sn:0,fired:false}};
+const hh=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+function ntOpen(){const el=$('#nt');el.classList.add('on');
+ el.innerHTML=`<h1>Seguimiento nocturno</h1><p class="sub">Deja el teléfono sobre el colchón, junto a la almohada, enchufado y con la pantalla encendida. El navegador no puede trabajar con la pantalla apagada.</p>
+ <div class="row"><button class="chip on" id="ntMot">Movimiento</button><button class="chip on" id="ntMic">Ruido (micrófono)</button></div>
+ <p class="note">No se graba ni se guarda audio: solo se mide el volumen cada segundo. Apaga los sonidos de Sosiego o baja su volumen, o taparán los ruidos de tu cuarto.</p>
+ <div class="row"><button class="chip" id="ntAl">Despertar suave</button></div>
+ <div id="ntAlBox" style="display:none"><label class="f" for="ntAt">Hora límite para despertar</label><input type="time" id="ntAt" value="06:30"><label class="f" for="ntAw">Ventana</label><select id="ntAw"><option value="15">15 min antes</option><option value="30" selected>30 min antes</option><option value="45">45 min antes</option></select>
+ <div class="warn" style="background:#3a2b1b;color:#e8eef0">Con movimiento activo, puede sonar antes si detecta que estás en sueño ligero. Es una estimación. No sustituye la alarma de tu teléfono: programa también una de respaldo.</div></div>
+ <div class="row" style="margin-top:6px"><button class="btn" id="ntGo">Comenzar</button><button class="btn alt" id="ntX">Cerrar</button></div><p class="note" id="ntMsg" aria-live="polite"></p>`;
+ $('#ntMot').onclick=e=>e.target.classList.toggle('on');$('#ntMic').onclick=e=>e.target.classList.toggle('on');
+ $('#ntAl').onclick=e=>{e.target.classList.toggle('on');$('#ntAlBox').style.display=e.target.classList.contains('on')?'block':'none'};
+ $('#ntX').onclick=()=>el.classList.remove('on');$('#ntGo').onclick=ntStart}
+async function ntStart(){const useMot=$('#ntMot').classList.contains('on'),useMic=$('#ntMic').classList.contains('on'),msg=[];
+ NT.al.on=$('#ntAl').classList.contains('on');NT.al.t=$('#ntAt').value||'06:30';NT.al.w=+$('#ntAw').value;NT.al.fired=false;NT.al.ring=false;NT.al.sn=0;NT.mot=false;NT.mic=false;
+ if(useMot){try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){if(await DeviceMotionEvent.requestPermission()!=='granted')throw 0}window.addEventListener('devicemotion',ntMotion);NT.mot=true}catch(e){msg.push('No hay permiso de movimiento.')}}
+ if(useMic){try{NT.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});const C=window.AudioContext||window.webkitAudioContext;NT.ctxN=new C();const src=NT.ctxN.createMediaStreamSource(NT.stream);NT.an=NT.ctxN.createAnalyser();NT.an.fftSize=2048;src.connect(NT.an);NT.buf=new Float32Array(NT.an.fftSize);NT.mic=true}catch(e){msg.push('No hay permiso de micrófono.')}}
+ if(!NT.mot&&!NT.mic){$('#ntMsg').textContent=(msg.join(' ')||'Activa al menos un sensor.')+' Revisa los permisos del navegador.';return}
+ NT.on=true;NT.t0=Date.now();NT.min=[];NT.mov=0;NT.tick=0;NT.rs=0;NT.rx=-120;NT.last=null;ac();try{if(navigator.wakeLock)NT.wl=await navigator.wakeLock.request('screen')}catch(e){}
+ const el=$('#nt');el.innerHTML=`<div id="ntClock">--:--</div><p class="sub" style="text-align:center" id="ntSt"></p><p class="note" style="text-align:center">${NT.mot?'Movimiento activo. ':''}${NT.mic?'Ruido activo. ':''}${NT.al.on?'Alarma suave: '+NT.al.t+' (desde '+hh(new Date(ntTarget()-NT.al.w*60000))+').':''}${msg.length?'<br>'+msg.join(' '):''}</p>
+ <div id="ntRing" style="display:none;text-align:center"><h2>Buenos días</h2><div class="row" style="justify-content:center"><button class="btn" id="ntStop" style="min-height:64px;min-width:160px">Detener</button><button class="btn alt" id="ntSnz" style="min-height:64px">5 min más</button></div></div>
+ <div class="row" style="justify-content:center;margin-top:auto"><button class="btn alt" id="ntEnd">Terminar y ver resumen</button></div>`;
+ $('#ntEnd').onclick=ntStop;$('#ntStop').onclick=()=>ringStop(false);$('#ntSnz').onclick=()=>ringStop(true);
+ NT.iv=setInterval(ntTick,1000);ntTick()}
+function ntMotion(e){const a=e.accelerationIncludingGravity;if(!a||a.x==null)return;const m=Math.hypot(a.x,a.y,a.z);if(NT.last!=null){const d=Math.abs(m-NT.last);if(d>.12)NT.mov+=d}NT.last=m}
+function ntTarget(){const [h,m]=NT.al.t.split(':').map(Number),d=new Date();d.setHours(h,m,0,0);if(d.getTime()<=NT.t0)d.setDate(d.getDate()+1);return d.getTime()}
+function ntTick(){if(!NT.on)return;NT.tick++;if(NT.mic&&NT.an){NT.an.getFloatTimeDomainData(NT.buf);let q=0;for(let i=0;i<NT.buf.length;i++)q+=NT.buf[i]*NT.buf[i];const db=20*Math.log10(Math.sqrt(q/NT.buf.length)+1e-9);NT.rs+=db;NT.rx=Math.max(NT.rx,db)}
+ const now=Date.now(),c=$('#ntClock');if(c)c.textContent=hh(new Date());const st=$('#ntSt');if(st)st.textContent='Registrando · '+hm((now-NT.t0)/60000);
+ if(NT.tick%60===0){NT.min.push({m:+NT.mov.toFixed(2),a:NT.mic?+(NT.rs/60).toFixed(1):-120,x:NT.mic?+NT.rx.toFixed(1):-120});NT.mov=0;NT.rs=0;NT.rx=-120}
+ if(NT.al.on&&!NT.al.fired&&!NT.al.ring&&now>=NT.al.sn){const tg=ntTarget();if(now>=tg||(NT.mot&&now>=tg-NT.al.w*60000&&now-NT.t0>3600000&&NT.mov>1.2))ringStart()}}
+function ringStart(){NT.al.ring=true;NT.al.fired=true;NT.al.t0=Date.now();ac();if(master)master.gain.value=1;$('#ntRing').style.display='block';$('#ntClock').style.marginTop='4vh';
+ const play=()=>{const v=Math.min(.9,.04+(Date.now()-NT.al.t0)/90000*.86),c=ctx.currentTime;[392,494,587,784].forEach((f,i)=>burst(master,c+i*.35,f,2.2,v*.35,'sine'));if(navigator.vibrate)try{navigator.vibrate(300)}catch(e){}};play();NT.al.iv=setInterval(play,3500)}
+function ringStop(snooze){clearInterval(NT.al.iv);NT.al.ring=false;if(master)master.gain.value=masterVol;$('#ntRing').style.display='none';if(snooze){NT.al.fired=false;NT.al.sn=Date.now()+5*60000;NT.al.on=true}else{ntStop()}}
+function ntStop(){if(!NT.on)return;NT.on=false;clearInterval(NT.iv);clearInterval(NT.al.iv);if(NT.al.ring){NT.al.ring=false;if(master)master.gain.value=masterVol}window.removeEventListener('devicemotion',ntMotion);
+ try{if(NT.stream)NT.stream.getTracks().forEach(t=>t.stop());if(NT.ctxN)NT.ctxN.close()}catch(e){}try{if(NT.wl)NT.wl.release()}catch(e){}NT.stream=null;NT.ctxN=null;NT.wl=null;
+ const M=NT.min,n=M.length,end=Date.now(),el=$('#nt');
+ if(n<10){el.innerHTML=`<h1>Resumen</h1><p class="sub">Se registraron menos de 10 minutos; no alcanza para estimar nada.</p><button class="btn alt" id="ntX2">Cerrar</button>`;$('#ntX2').onclick=()=>el.classList.remove('on');return}
+ const thr=.8;let on=-1;if(NT.mot){for(let i=0;i+10<=n;i++){if(M.slice(i,i+10).every(x=>x.m<thr)){on=i;break}}}
+ const awake=on<0?0:M.slice(on).filter(x=>x.m>=thr*2).length;
+ const aa=M.map(x=>x.a).filter(x=>x>-100).sort((x,y)=>x-y),base=aa.length?aa[Math.floor(aa.length/2)]:null,idx=base===null?[]:M.map((x,i)=>x.x>base+15?i:-1).filter(i=>i>=0);
+ const ep=[];idx.forEach(i=>{if(!ep.length||i-ep[ep.length-1][1]>2)ep.push([i,i]);else ep[ep.length-1][1]=i});
+ const t0=NT.t0,at=m=>hh(new Date(t0+m*60000));
+ S.nights.push({d:dkey(),t0,end,n,on,awake,ep:ep.length});S.nights=S.nights.slice(-14);save();
+ const W=320,H=90,bw=W/Math.max(n,1),mx=Math.max(1.5,...M.map(x=>x.m)),bars=M.map((x,i)=>`<rect x="${(i*bw).toFixed(2)}" y="${(H-14-(Math.min(x.m,mx)/mx)*(H-24)).toFixed(1)}" width="${Math.max(bw-.3,.6).toFixed(2)}" height="${((Math.min(x.m,mx)/mx)*(H-24)+.5).toFixed(1)}" fill="${x.m>=thr?'#e0a15f':'#2b7a78'}"/>`).join('');
+ el.innerHTML=`<h1>Resumen de la noche</h1><p class="sub">${at(0)} a ${hh(new Date(end))} · ${hm(n)}</p>
+ <div class="stats"><div class="stat" style="background:#0f1a22;border-color:#25384a"><b>${on<0?'—':on+' min'}</b><span>para dormirte (estimado)</span></div><div class="stat" style="background:#0f1a22;border-color:#25384a"><b>${NT.mot?awake+' min':'—'}</b><span>con mucho movimiento</span></div><div class="stat" style="background:#0f1a22;border-color:#25384a"><b>${NT.mic?ep.length:'—'}</b><span>episodios de ruido</span></div></div>
+ ${NT.mot?`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Movimiento por minuto durante la noche">${bars}<text x="0" y="${H-2}">${at(0)}</text><text x="${W}" y="${H-2}" text-anchor="end">${hh(new Date(end))}</text></svg><p class="note">Naranja: minutos con movimiento marcado. Verde: quietud.</p>`:''}
+ ${NT.mic?(ep.length?`<p class="note">Ruidos fuertes cerca de: ${ep.slice(0,8).map(e=>at(e[0])).join(', ')}${ep.length>8?'…':''}. No distingo ronquidos de otros sonidos. Si alguien nota pausas al respirar, consulta a un médico.</p>`:'<p class="note">No hubo ruidos fuertes frente al nivel de fondo.</p>'):''}
+ <p class="note">Es una estimación con sensores de teléfono, menos precisa que un estudio del sueño. Úsala como referencia y compárala con cómo te sentiste.</p>
+ <div class="row"><button class="btn" id="ntApply">Aplicar al diario</button><button class="btn alt" id="ntX2">Cerrar</button></div><p class="note" id="ntMsg2" aria-live="polite"></p>`;
+ $('#ntX2').onclick=()=>{el.classList.remove('on');renderDiary()};
+ $('#ntApply').onclick=()=>{const e={bed:hh(new Date(t0)),wake:hh(new Date(end)),up:hh(new Date(end)),sol:Math.max(0,on<0?15:on),waso:Math.min(awake,n),nap:0},c=calc(e);if(c.win>16*60||e.bed===e.wake){$('#ntMsg2').textContent='Duración fuera de rango; regístralo a mano en el diario.';return}
+  S.sleep=S.sleep.filter(x=>x.d!==dkey());S.sleep.push(Object.assign({d:dkey(),q:3,caf:false,alc:false,pan:false,n:'Estimado con seguimiento nocturno',tibM:c.tib,tstM:c.tst,se:c.se,auto:true},e));S.sleep.sort((x,y)=>x.d<y.d?-1:1);save();$('#ntMsg2').textContent='Guardado en el diario. Revisa la calidad percibida y las notas en la pestaña Diario.';renderHome()}}
+document.addEventListener('visibilitychange',async()=>{if(NT.on&&!document.hidden){try{if(navigator.wakeLock)NT.wl=await navigator.wakeLock.request('screen')}catch(e){}}});
 /* ---------- Programa de sueño ---------- */
 const DIAS=[
 ['Línea base','Registra tu sueño durante la semana sin cambiar nada todavía y fija una hora de levantarte, también en fin de semana. La hora constante de despertar es el ancla del reloj biológico.','diario','Abrir diario'],
@@ -439,12 +528,12 @@ function renderAll(){renderHome();renderSounds();renderBreath();renderMed();rend
 /* ---------- Navegación e inicio ---------- */
 function go(id){$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+id));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===id));$('#main').scrollTop=0;if(id==='sonidos')renderSounds();if(id==='meditar')renderMed();if(id==='respirar')renderBreath();if(id==='inicio')renderHome();if(id==='diario')renderDiary();if(id==='programa')renderProg()}
 $$('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
-function theme(){const m=S.cfg.tm,hh=new Date().getHours(),sess=!!(SLP.end||(G.run&&G.m&&(G.m.cat==='Dormir'||G.m.cat==='Historias')));const night=m==='noche'||(m==='sesiones'&&sess)||(m==='auto'&&(hh>=20||hh<6||sess));document.documentElement.dataset.theme=night?'night':'';const b=$('#btnTheme');if(b)b.textContent=night?'Modo claro':'Modo noche'}
+function theme(){const m=S.cfg.tm,hh=new Date().getHours(),sess=!!(SLP.end||(G.run&&G.m&&(G.m.cat==='Dormir'||G.m.cat==='Historias'))||(NAC&&!NA.paused&&(NAC.cat==='Dormir'||NAC.cat==='Historias')));const night=m==='noche'||(m==='sesiones'&&sess)||(m==='auto'&&(hh>=20||hh<6||sess));document.documentElement.dataset.theme=night?'night':'';const b=$('#btnTheme');if(b)b.textContent=night?'Modo claro':'Modo noche'}
 $('#btnTheme').onclick=()=>{S.cfg.tm=document.documentElement.dataset.theme==='night'?'claro':'noche';save();theme();$('#selTheme').value=S.cfg.tm};
 $('#btnCfg').onclick=()=>$('#mdCfg').classList.add('on');$('#cfgClose').onclick=()=>$('#mdCfg').classList.remove('on');
 $('#timerClose').onclick=()=>$('#mdTimer').classList.remove('on');
 $('#selBg').innerHTML='<option value="">Ninguno</option>'+['lluvia','oleaje','pad','marron','ventilador','arroyo'].map(k=>`<option value="${k}">${SND[k].n}</option>`).join('');
-$('#selBg').value=S.cfg.bg;$('#selBg').onchange=e=>{S.cfg.bg=e.target.value;save()};
+$('#selNarr').value=S.cfg.narr;$('#selNarr').onchange=e=>{S.cfg.narr=e.target.value;save();renderMed()};$('#selBg').value=S.cfg.bg;$('#selBg').onchange=e=>{S.cfg.bg=e.target.value;save()};
 $('#rngRate').value=S.cfg.rate;$('#rngRate').oninput=e=>{S.cfg.rate=+e.target.value;save()};
 $('#chkWake').value=S.cfg.wake;$('#chkWake').onchange=e=>{S.cfg.wake=e.target.value;save()};
 $('#selVoice').onchange=e=>{S.cfg.voice=e.target.value;VOICE=speechSynthesis.getVoices().find(v=>v.name===e.target.value)||VOICE;save()};
@@ -456,7 +545,7 @@ function testVoice(alt){const d=$('#diag');if(!window.speechSynthesis){d.textCon
   u.onstart=()=>{st=true;d.textContent=info+' · la voz inició'};u.onend=()=>{d.textContent=info+' · terminó'+(st?'':' sin iniciar')};u.onerror=e=>{d.textContent=info+' · error: '+(e.error||'desconocido')};CURU=u;speechSynthesis.speak(u);
   setTimeout(()=>{if(!st)d.textContent=info+' · no inició en 2 s'},2000)},300)}
 $('#cfgTest').onclick=()=>testVoice(false);$('#cfgTestB').onclick=()=>testVoice(true);
-$('#miniStop').onclick=()=>{stopAllSound();guideStop();breathStop();sleepSet(0);renderSounds();renderMed();updMini()};
+$('#miniStop').onclick=()=>{stopAllSound();guideStop();audioStop(true);breathStop();sleepSet(0);renderSounds();renderMed();updMini()};
 $$('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('on')}));
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 $('#selTheme').value=S.cfg.tm;$('#selTheme').onchange=e=>{S.cfg.tm=e.target.value;save();theme()};setInterval(theme,60000);
