@@ -449,7 +449,7 @@ function statsHTML(){const tot=S.sessions.reduce((a,s)=>a+s.min,0),n=S.sessions.
  <h3 style="margin:10px 0 4px">Hitos</h3>${ms}
  <h3 style="margin:10px 0 4px">Desafíos</h3>${ch.map(([t,d,v,g])=>`<div style="margin:10px 0"><b>${t}</b> <span class="note">${Math.min(v,g)}/${g}${v>=g?' · Completado':''}</span><div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="${g}" aria-valuenow="${Math.min(v,g)}" aria-label="${t}"><i style="width:${Math.min(100,v/g*100).toFixed(0)}%"></i></div><p class="note" style="margin:2px 0 0">${d}</p></div>`).join('')}`}
 /* ---------- Tour y novedades ---------- */
-const APP_VER='5.0',FIRST=!S.cfg.ack;
+const APP_VER='5.1',FIRST=!S.cfg.ack;
 const TOUR=[
 ['Bienvenido a Sosiego','Una app para descansar, dormir mejor y practicar atención plena. Funciona en tu teléfono, sin cuenta, y tus datos se quedan en tu dispositivo. Este recorrido dura menos de un minuto.'],
 ['Inicio','Aquí ves una recomendación para ti según tu perfil y la hora, tu ritual nocturno, cómo te sientes hoy, tu racha y tu práctica: horas, hitos y desafíos con progreso.'],
@@ -462,6 +462,7 @@ const TOUR=[
 ['Tu perfil y tus datos','En Ajustes editas tu perfil, la voz, la apariencia y el sonido de fondo. Descarga un respaldo o genera un código para pasar tus datos a otro dispositivo. Sosiego no sustituye la atención médica.']
 ];
 const NOVEDADES=[
+{v:'5.1',items:['Nueva guía de la semana: Antes de una conversación difícil.']},
 {v:'5.0',items:['Siete meditaciones guiadas en español de UCLA Mindful, reproducidas en línea dentro de la app.','Contenido nuevo cada semana: una guía o una historia, marcada como Nuevo en Meditar.','Tour de bienvenida: puedes verlo otra vez desde Ajustes.','Temporizador de meditación con campanas de inicio, intermedia y final, fondo y presets.','Estadísticas, hitos y desafíos en Inicio.','Búsqueda, filtro por duración y favoritos en Meditar.','Perfil y recomendaciones "Para ti hoy", con retroalimentación después de cada sesión.','6 guías y 3 historias nuevas, 4 pistas de música y 3 cursos.','Alarma con audio real, modo "Solo alarma" y calibración de movimiento.','Código de transferencia entre dispositivos, informe para el médico y CSV del diario.']}
 ];
 let tourI=0,tourDone=null;
