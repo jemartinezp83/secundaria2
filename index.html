@@ -4485,7 +4485,7 @@ TOPICS.forEach(t => {
 });
 
 /* ===== Aplicación: estado, motor adaptativo e interfaz ===== */
-const VERSION = '2.7 · 2 de diciembre de 2026';
+const VERSION = '2.8 · 22 de diciembre de 2026';
 const LVL = ['Inicial', 'Básico', 'Intermedio', 'Avanzado', 'Experto'];
 TOPICS.forEach(t => { t.subj = EJES[t.eje].subj; });
 const TOP = Object.fromEntries(TOPICS.map(t => [t.id, t]));
@@ -5324,7 +5324,7 @@ render();
    La app envía el avance a un Apps Script que el padre o tutor instala en SU cuenta de Google; el script guarda los datos
    en una hoja de cálculo y manda el correo con la frecuencia y a la hora que se configuren aquí.
    Envíos: al abrir la app, al terminar una sesión, al cerrar o cambiar de app y cada 10 min de uso; sin internet se reintenta después. */
-const MAIL_DEFAULT_URL = '';            // dirección /exec del Apps Script; si se fija aquí, en cada equipo solo hay que activar el reporte
+const MAIL_DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbyWaBwXZCMQnLb7LlKiMGHjREXLJlFKnhBl0x9xmvjk9cahKjSkKP0rdfneJi_jLt0/exec';            // dirección /exec del Apps Script; si se fija aquí, en cada equipo solo hay que activar el reporte
 const MAIL_TOKEN = 'avance-secundaria-2026';
 const DOW = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 function guessDevice() {
@@ -5336,6 +5336,8 @@ function guessDevice() {
 function mailCfg() {
   const c = DB.mail = DB.mail || {};
   if (c.on === undefined) Object.assign(c, { on: false, url: '', freq: 'diario', days: [1, 2, 3, 4, 5], wday: 0, hour: 21, empty: true, at: 0, ok: 0, err: '' });
+  /* Con la dirección fija: un equipo donde nunca se configuró el reporte empieza a enviar solo; si se apagó a propósito (guardado), se respeta. */
+  if (!c.mig1) { c.mig1 = 1; if (MAIL_DEFAULT_URL && !c.at && !c.on) c.on = true; }
   if (!c.dev) c.dev = Math.random().toString(36).slice(2, 10);
   if (!c.devName) c.devName = guessDevice();
   return c;

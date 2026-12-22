@@ -1,6 +1,6 @@
 /**
  * Reporte de avance por correo — Apps Script para las apps Secundaria 2.° y 3.°
- * Versión 1.1 · 17 de noviembre de 2026 (crea solo el activador automático; revisión cada 15 min; función diagnostico)
+ * Versión 1.2 · 22 de diciembre de 2026 (avisa cuándo un equipo dejó de enviar datos, en lugar de solo decir que no practicó)
  *
  * Qué hace:
  *  1) Recibe el avance que envían las apps (iPad, iPhone, Android o PC) y lo guarda en la hoja "Avance secundaria – registro".
@@ -158,7 +158,8 @@ function enviarReporte_(app, prueba) {
   });
   const practico = bloques.some(b => b.periodo.some(p => p[1].q > 0) || b.tardias.length);
   if (!prueba && !practico && !c.empty) return;
-  const asunto = `${prueba ? 'Prueba · ' : ''}Avance ${c.appName} · ${bloques.map(b => b.alumno).join(', ')} · ${fechas.length > 1 ? fechaTxt_(fechas[0]) + ' al ' + fechaTxt_(fechas[fechas.length - 1]) : fechaTxt_(t.fecha)}`;
+  const sinDatos = bloques.every(b => !b.periodo.some(p => p[1].q || p[1].min) && b.equipos.every(e => new Date(e[1]).getTime() < new Date(fechas[0] + 'T00:00:00-06:00').getTime()));
+  const asunto = `${prueba ? 'Prueba · ' : ''}${sinDatos ? 'Sin datos recibidos · ' : ''}Avance ${c.appName} · ${bloques.map(b => b.alumno).join(', ')} · ${fechas.length > 1 ? fechaTxt_(fechas[0]) + ' al ' + fechaTxt_(fechas[fechas.length - 1]) : fechaTxt_(t.fecha)}`;
   enviar_(app, c, asunto, html_(c, t, fechas, bloques, prueba), prueba ? 'prueba' : 'programado', bloques.length, fechas);
   if (!prueba) PROPS().setProperty('last_' + app, new Date().toISOString());
 }
@@ -198,7 +199,11 @@ function html_(c, t, fechas, bloques, prueba) {
     const tot = b.periodo.reduce((a, [, d]) => ({ q: a.q + d.q, ok: a.ok + d.ok, min: a.min + d.min }), { q: 0, ok: 0, min: 0 });
     const diasCon = b.periodo.filter(([, d]) => d.q > 0).length, e = b.estado, meta = e.goal || 25;
     h += `<div style="background:#fff;border:1px solid ${COL.borde};border-radius:8px;padding:14px;margin-top:14px"><h3 style="margin:0 0 8px">👤 ${esc_(b.alumno)}</h3>`;
-    if (!tot.q && !tot.min) h += `<p style="background:#FEF2F2;border:1px solid #FECACA;padding:8px;border-radius:6px;color:${COL.bad}"><b>${fechas.length > 1 ? 'No practicó en el periodo.' : 'Hoy no practicó.'}</b> Si sí estudió, es posible que el equipo no se haya conectado a internet; los datos llegarán en cuanto lo haga.</p>`;
+    const ultima = b.equipos.reduce((m, e) => Math.max(m, new Date(e[1]).getTime()), 0), inicio = new Date(fechas[0] + 'T00:00:00-06:00').getTime();
+    const diasSin = Math.floor((t.date.getTime() - ultima) / 86400000);
+    if (!tot.q && !tot.min && ultima < inicio) h += `<p style="background:#FFF7ED;border:1px solid #FED7AA;padding:8px;border-radius:6px;color:#9A3412"><b>No se han recibido datos de ${esc_(b.alumno)} desde el ${Utilities.formatDate(new Date(ultima), CONFIG.ZONA, 'dd/MM/yyyy HH:mm')} (hace ${diasSin} día${diasSin === 1 ? '' : 's'}).</b> No se sabe si estudió: si lo hizo, fue en un equipo que no tiene activado el reporte (o en otra copia de la app) o que no se ha conectado a internet. Revise en el equipo donde estudia: Padres → Configuración → “Reporte de avance por correo”.</p>`;
+    else if (!tot.q && !tot.min) h += `<p style="background:#FEF2F2;border:1px solid #FECACA;padding:8px;border-radius:6px;color:${COL.bad}"><b>${fechas.length > 1 ? 'No practicó en el periodo.' : 'Hoy no practicó.'}</b> El equipo sí se conectó (${Utilities.formatDate(new Date(ultima), CONFIG.ZONA, 'dd/MM HH:mm')}), pero no registró preguntas ni tiempo de estudio.</p>`;
+    else if (!tot.q) h += `<p style="background:#FEF2F2;border:1px solid #FECACA;padding:8px;border-radius:6px;color:${COL.bad}"><b>Abrió la app ${tot.min} min, pero no respondió preguntas.</b></p>`;
     h += `<table style="border-collapse:collapse;width:100%;margin:6px 0"><tr>${kpi_(tot.min + ' min', 'tiempo de estudio')}${kpi_(tot.q, fechas.length > 1 ? 'preguntas' : `preguntas (meta ${meta})`, fechas.length === 1 ? (tot.q >= meta ? COL.ok : tot.q ? COL.mid : COL.bad) : null)}${kpi_(pct_(tot.ok, tot.q), 'aciertos', colAcc_(tot.ok, tot.q))}${kpi_(fechas.length > 1 ? diasCon + '/' + fechas.length : (e.streak || 0), fechas.length > 1 ? 'días con estudio' : 'días seguidos')}</tr></table>`;
     if (fechas.length > 1) h += `<table style="border-collapse:collapse;width:100%;font-size:13px;margin-top:6px"><tr style="background:${COL.fondo}"><th align="left" style="padding:5px;border:1px solid ${COL.borde}">Día</th><th style="padding:5px;border:1px solid ${COL.borde}">Min</th><th style="padding:5px;border:1px solid ${COL.borde}">Preguntas</th><th style="padding:5px;border:1px solid ${COL.borde}">Aciertos</th></tr>${b.periodo.map(([f, d]) => `<tr><td style="padding:5px;border:1px solid ${COL.borde}">${fechaTxt_(f)}</td><td align="center" style="padding:5px;border:1px solid ${COL.borde}">${d.min}</td><td align="center" style="padding:5px;border:1px solid ${COL.borde}">${d.q}</td><td align="center" style="padding:5px;border:1px solid ${COL.borde};color:${colAcc_(d.ok, d.q)}">${pct_(d.ok, d.q)}</td></tr>`).join('')}</table>`;
     const tot2 = combinarPeriodo_(b.periodo);
@@ -230,5 +235,5 @@ function frecTxt_(c) { const d = c.days || []; if (d.length === 7) return 'todos
 function ahora_() { const d = new Date(); return { date: d, fecha: Utilities.formatDate(d, CONFIG.ZONA, 'yyyy-MM-dd'), hour: Number(Utilities.formatDate(d, CONFIG.ZONA, 'H')), dow: Number(Utilities.formatDate(d, CONFIG.ZONA, 'u')) % 7, txt: Utilities.formatDate(d, CONFIG.ZONA, 'dd/MM/yyyy HH:mm') }; }
 const hoy_ = () => ahora_().fecha;
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-/* Para probar desde el editor: envía ahora un correo de prueba de cada app (2.° y 3.°). */
-function probarCorreo() { enviarReporte_('sec2', true); enviarReporte_('sec3', true); }
+/* Para probar desde el editor: envía ahora el reporte de la app de 3.° (o cambia a 'sec2'). */
+function probarCorreo() { enviarReporte_('sec3', true); }
