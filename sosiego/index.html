@@ -71,8 +71,8 @@ textarea{min-height:84px;resize:vertical}
 #mini{display:none;align-items:center;justify-content:space-between;gap:10px;margin:0 12px 8px;padding:10px 14px;border-radius:16px;background:var(--ink);color:var(--bg);font-size:14px}
 #mini.on{display:flex}
 #mini button{border:0;border-radius:10px;min-height:38px;padding:0 14px;font:700 14px var(--body);background:var(--bg);color:var(--ink);cursor:pointer}
-nav{display:grid;grid-template-columns:repeat(6,1fr);border-top:1px solid var(--line);background:var(--surf);padding-bottom:env(safe-area-inset-bottom)}
-nav button{border:0;background:none;color:var(--mut);min-height:58px;font:700 11px var(--body);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+nav{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--line);background:var(--surf);padding-bottom:env(safe-area-inset-bottom)}
+nav button{border:0;background:none;color:var(--mut);min-height:58px;font:700 10.5px var(--body);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav button.on{color:var(--acc)}
 .modal{position:fixed;inset:0;background:rgba(10,20,25,.55);display:none;align-items:flex-end;justify-content:center;z-index:9}
@@ -114,6 +114,7 @@ details p,details li{margin-top:8px;font-size:15px}details ul{padding-left:20px}
 <section class="view" id="v-meditar"></section>
 <section class="view" id="v-programa"></section>
 <section class="view" id="v-diario"></section>
+<section class="view" id="v-fe"></section>
 </main>
 <div id="mini"><span id="miniTxt"></span><button id="miniStop">Detener todo</button></div>
 <nav id="tabs">
@@ -123,6 +124,7 @@ details p,details li{margin-top:8px;font-size:15px}details ul{padding-left:20px}
   <button data-v="meditar"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/></svg>Meditar</button>
   <button data-v="programa"><svg viewBox="0 0 24 24"><path d="M4 19V8l8-4 8 4v11M9 19v-6h6v6"/></svg>Programa</button>
   <button data-v="diario"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 012 2v14H7a2 2 0 01-2-2V4zM9 9h6M9 13h6"/></svg>Diario</button>
+  <button data-v="fe"><svg viewBox="0 0 24 24"><path d="M12 3v18M6 9h12"/></svg>Fe</button>
 </nav>
 </div>
 <div id="nt" role="dialog" aria-label="Seguimiento nocturno"></div>
@@ -163,6 +165,9 @@ details p,details li{margin-top:8px;font-size:15px}details ul{padding-left:20px}
 <script src="stories.js"></script>
 <script src="extra.js"></script>
 <script src="weekly.js"></script>
+<script src="fe/data.js"></script>
+<script src="fe/dias.js"></script>
+<script src="fe.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -449,7 +454,7 @@ function statsHTML(){const tot=S.sessions.reduce((a,s)=>a+s.min,0),n=S.sessions.
  <h3 style="margin:10px 0 4px">Hitos</h3>${ms}
  <h3 style="margin:10px 0 4px">Desafíos</h3>${ch.map(([t,d,v,g])=>`<div style="margin:10px 0"><b>${t}</b> <span class="note">${Math.min(v,g)}/${g}${v>=g?' · Completado':''}</span><div class="pbar" role="progressbar" aria-valuemin="0" aria-valuemax="${g}" aria-valuenow="${Math.min(v,g)}" aria-label="${t}"><i style="width:${Math.min(100,v/g*100).toFixed(0)}%"></i></div><p class="note" style="margin:2px 0 0">${d}</p></div>`).join('')}`}
 /* ---------- Tour y novedades ---------- */
-const APP_VER='5.1',FIRST=!S.cfg.ack;
+const APP_VER='5.2',FIRST=!S.cfg.ack;
 const TOUR=[
 ['Bienvenido a Sosiego','Una app para descansar, dormir mejor y practicar atención plena. Funciona en tu teléfono, sin cuenta, y tus datos se quedan en tu dispositivo. Este recorrido dura menos de un minuto.'],
 ['Inicio','Aquí ves una recomendación para ti según tu perfil y la hora, tu ritual nocturno, cómo te sientes hoy, tu racha y tu práctica: horas, hitos y desafíos con progreso.'],
@@ -458,10 +463,12 @@ const TOUR=[
 ['Meditar y dormir','Guías narradas, historias largas para dormir, música y un temporizador de meditación con campanas, fondo y presets. Busca por tema, filtra por duración y marca favoritas con la estrella.'],
 ['Programa y cursos','Un programa de 7 días de higiene del sueño, tres cursos (mindfulness, ansiedad y turnos rotativos), descarga de pendientes, autoevaluaciones de insomnio y apnea, y recordatorios para tu calendario.'],
 ['Diario del sueño','Registra cuándo te acostaste, cuánto tardaste en dormir y cuántas veces despertaste. Calcula tu eficiencia de sueño, detecta patrones y genera un informe para tu médico.'],
+['Fe: evangelio, Biblia y rosario','Una pestaña para el Evangelio del día con reflexión, la Biblia por temas o con búsqueda libre, el rosario guiado según el día y oraciones. Puedes escuchar los textos y guardar tus versículos. El texto bíblico es Reina-Valera 1909; las reflexiones son de Sosiego.'],
 ['Seguimiento nocturno y alarma','Con el teléfono sobre el colchón, estima cuándo te dormiste y cuánto te moviste, y puede despertarte con suavidad. Es orientativo y la pantalla debe quedar encendida. Programa siempre una alarma de respaldo.'],
 ['Tu perfil y tus datos','En Ajustes editas tu perfil, la voz, la apariencia y el sonido de fondo. Descarga un respaldo o genera un código para pasar tus datos a otro dispositivo. Sosiego no sustituye la atención médica.']
 ];
 const NOVEDADES=[
+{v:'5.2',items:['Nueva pestaña Fe: Evangelio del día con reflexión, Biblia por temas y búsqueda libre, rosario guiado y oraciones.','Versículos guardados y lectura en voz alta.']},
 {v:'5.1',items:['Nueva guía de la semana: Antes de una conversación difícil.']},
 {v:'5.0',items:['Siete meditaciones guiadas en español de UCLA Mindful, reproducidas en línea dentro de la app.','Contenido nuevo cada semana: una guía o una historia, marcada como Nuevo en Meditar.','Tour de bienvenida: puedes verlo otra vez desde Ajustes.','Temporizador de meditación con campanas de inicio, intermedia y final, fondo y presets.','Estadísticas, hitos y desafíos en Inicio.','Búsqueda, filtro por duración y favoritos en Meditar.','Perfil y recomendaciones "Para ti hoy", con retroalimentación después de cada sesión.','6 guías y 3 historias nuevas, 4 pistas de música y 3 cursos.','Alarma con audio real, modo "Solo alarma" y calibración de movimiento.','Código de transferencia entre dispositivos, informe para el médico y CSV del diario.']}
 ];
@@ -666,7 +673,7 @@ function makeICS(){try{const t=$('#rmT').value||'22:00',n=new Date(),p=x=>String
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([ics],{type:'text/calendar'}));a.download='sosiego-recordatorio.ics';document.body.appendChild(a);a.click();a.remove();$('#rmMsg').textContent='Abre el archivo descargado y agrégalo a tu calendario.'}catch(e){$('#rmMsg').textContent='No se pudo generar el archivo en este navegador.'}}
 function renderAll(){renderHome();renderSounds();renderBreath();renderMed();renderProg();renderDiary()}
 /* ---------- Navegación e inicio ---------- */
-function go(id){$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+id));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===id));$('#main').scrollTop=0;if(id==='sonidos')renderSounds();if(id==='meditar')renderMed();if(id==='respirar')renderBreath();if(id==='inicio')renderHome();if(id==='diario')renderDiary();if(id==='programa')renderProg()}
+function go(id){$$('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+id));$$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===id));$('#main').scrollTop=0;if(id==='sonidos')renderSounds();if(id==='meditar')renderMed();if(id==='respirar')renderBreath();if(id==='inicio')renderHome();if(id==='diario')renderDiary();if(id==='programa')renderProg();if(id==='fe')renderFe()}
 $$('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.v));
 function theme(){const m=S.cfg.tm,hh=new Date().getHours(),sess=!!(SLP.end||(G.run&&G.m&&(G.m.cat==='Dormir'||G.m.cat==='Historias'))||(NAC&&!NA.paused&&(NAC.cat==='Dormir'||NAC.cat==='Historias')));const night=m==='noche'||(m==='sesiones'&&sess)||(m==='auto'&&(hh>=20||hh<6||sess));document.documentElement.dataset.theme=night?'night':'';const b=$('#btnTheme');if(b)b.textContent=night?'Modo claro':'Modo noche'}
 $('#btnTheme').onclick=()=>{S.cfg.tm=document.documentElement.dataset.theme==='night'?'claro':'noche';save();theme();$('#selTheme').value=S.cfg.tm};
