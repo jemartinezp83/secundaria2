@@ -23,10 +23,20 @@ function html(vs){return vs.map(x=>(x.gap?'<span class="note"> … </span>':'')+
 const plain=vs=>vs.map(x=>x.t);
 /* ---- lectura en voz alta ---- */
 let READ=0,FEBG=null;
-function feBgOn(){try{if(!ac()||FEBG)return;const ids=[],pick=(S.cfg.bg&&SND[S.cfg.bg])?[S.cfg.bg]:['viento','aves'];pick.forEach(id=>{if(!LAY[id]){layerOn(id,id==='aves'?.16:.28);ids.push(id)}});FEBG=ids;updMini()}catch(e){}}
+function feBgOn(){try{if(!st().bgOn||FEBG||!ac())return;const ids=[],pick=(S.cfg.bg&&SND[S.cfg.bg])?[S.cfg.bg]:['viento','aves'];pick.forEach(id=>{if(!LAY[id]){layerOn(id,id==='aves'?.16:.28);ids.push(id)}});FEBG=ids;updMini()}catch(e){}}
 function feBgOff(){try{(FEBG||[]).forEach(id=>layerOff(id));updMini()}catch(e){}FEBG=null}
-function stopRead(){READ++;try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}feBgOff()}
-function speakList(arr){stopRead();const tk=READ;let i=0;feBgOn();const n=()=>{if(tk!==READ)return;if(i>=arr.length){feBgOff();return}say(arr[i++],n)};n()}
+function stopRead(){READ++;try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}feBgOff();feMsg('')}
+function feMsg(t){const m=document.getElementById('feVoz');if(m)m.textContent=t}
+/* iOS: la voz del sistema calla si hay una sesión de audio 'playback' o un AudioContext activo; se usa sesión 'auto' y el fondo entra después de que la voz inicia */
+function feChunks(t){const out=[];(t.match(/[^.;:!?]+[.;:!?]*\s*/g)||[t]).forEach(x=>{x=x.trim();if(!x)return;while(x.length>180){let k=x.lastIndexOf(',',180);if(k<60)k=x.lastIndexOf(' ',180);if(k<1)k=180;out.push(x.slice(0,k+1).trim());x=x.slice(k+1).trim()}if(x)out.push(x)});return out}
+function feSay(text,cb,first){if(!window.speechSynthesis){cb();return}
+ try{if(typeof SA!=='undefined'&&SA)SA.pause();if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}
+ const go=()=>{const u=new SpeechSynthesisUtterance(text);u.lang=(typeof VOICE!=='undefined'&&VOICE)?VOICE.lang:'es-MX';if(typeof VOICE!=='undefined'&&VOICE)u.voice=VOICE;u.rate=S.cfg.rate||.85;u.volume=1;let ok=false;
+  u.onstart=()=>{ok=true;feMsg('');if(first)setTimeout(feBgOn,400)};u.onend=cb;u.onerror=e=>{if(e&&e.error==='interrupted'||e&&e.error==='canceled')return;cb()};
+  window.__feU=u;speechSynthesis.speak(u);
+  if(first)setTimeout(()=>{if(!ok&&!speechSynthesis.speaking)feMsg('La voz no inició. Revisa que el iPhone no esté en silencio, sube el volumen y, en Ajustes del app (Voz), pulsa «Probar voz».')},3000)};
+ if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,250)}else go()}
+function speakList(arr){stopRead();const tk=READ;const q=[];arr.forEach(a=>feChunks(String(a)).forEach(c=>q.push(c)));let i=0;const n=()=>{if(tk!==READ)return;if(i>=q.length){feBgOff();return}const f=i===0;feSay(q[i++],n,f)};n()}
 function copyTxt(t){try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t)}catch(e){}const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove();return Promise.resolve()}
 /* ---- hoja de lectura ---- */
 function sheet(){let m=$('#mdFe');if(!m){m=document.createElement('div');m.className='modal';m.id='mdFe';m.innerHTML='<div class="sheet" id="feSheet"></div>';document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m)closeSheet()})}return m}
@@ -36,8 +46,8 @@ function openPass(ref,hl){sheet();const box=$('#feSheet');$('#mdFe').classList.a
  feLoad().then(()=>{const segs=parseRef(ref);const vs=segs&&getVerses(segs);if(!vs||!vs.length){box.innerHTML='<h2 style="margin-top:0">'+E(label(ref))+'</h2><p class="warn">Este pasaje no está disponible en la traducción incluida en la app (Reina-Valera 1909, que no contiene los libros deuterocanónicos). Puedes leerlo en Vatican News o en tu misal.</p><div class="row"><button class="btn alt" data-a="close">Cerrar</button></div>';return}
   CUR={ref,vs};const f=st(),fav=f.fav.includes(ref);const whole=segs.length===1&&segs[0].v1===1&&segs[0].v2===Infinity;const s0=segs[0];
   box.innerHTML='<h2 style="margin-top:0">'+E(label(ref))+'</h2><div class="reader" style="font-size:18px;min-height:0">'+html(vs).replace(/<sup/g,(m,o)=>m)+'</div>'+
-  '<p class="note">Texto: Reina-Valera 1909 (dominio público). Puede diferir de la traducción litúrgica.</p>'+
-  '<div class="row" style="margin-top:10px"><button class="btn" data-a="speak">Escuchar</button><button class="btn alt" data-a="stop">Detener</button><button class="btn alt" data-a="fav" aria-pressed="'+fav+'">'+(fav?'Quitar de guardados':'Guardar')+'</button><button class="btn alt" data-a="copy">Copiar</button></div>'+
+  '<p class="note" id="feVoz" role="status"></p><p class="note">Texto: Reina-Valera 1909 (dominio público). Puede diferir de la traducción litúrgica.</p>'+
+  '<div class="row" style="margin-top:10px"><button class="btn" data-a="speak">Escuchar</button><button class="btn alt" data-a="stop">Detener</button><button class="btn alt" data-a="fbg" aria-pressed="'+!!st().bgOn+'">Fondo de bosque: '+(st().bgOn?'sí':'no')+'</button><button class="btn alt" data-a="fav" aria-pressed="'+fav+'">'+(fav?'Quitar de guardados':'Guardar')+'</button><button class="btn alt" data-a="copy">Copiar</button></div>'+
   '<div class="row" style="margin-top:8px">'+(whole?'<button class="btn alt" data-a="chap" data-r="'+E(FE_BOOKS[s0.b]+' '+(s0.c-1))+'"'+(s0.c<=1?' disabled':'')+'>Capítulo anterior</button><button class="btn alt" data-a="chap" data-r="'+E(FE_BOOKS[s0.b]+' '+(s0.c+1))+'"'+(s0.c>=BIB[s0.b].length?' disabled':'')+'>Capítulo siguiente</button>':(segs.length===1?'<button class="btn alt" data-a="chap" data-r="'+E(FE_BOOKS[s0.b]+' '+s0.c)+'">Ver capítulo completo</button>':''))+'<button class="btn alt" data-a="close">Cerrar</button></div>'})
  .catch(()=>{box.innerHTML='<p class="warn">No se pudo cargar el texto bíblico. Conéctate una vez a internet y vuelve a intentarlo; después queda guardado para usarlo sin conexión.</p><div class="row"><button class="btn alt" data-a="close">Cerrar</button></div>'})}
 /* ---- eventos globales ---- */
@@ -45,6 +55,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
  if(a==='close'){closeSheet();return}
  if(a==='speak'&&CUR){speakList(plain(CUR.vs));return}
  if(a==='stop'){stopRead();return}
+ if(a==='fbg'){const f=st();f.bgOn=!f.bgOn;save();if(!f.bgOn)feBgOff();el.textContent='Fondo de bosque: '+(f.bgOn?'sí':'no');el.setAttribute('aria-pressed',f.bgOn);return}
  if(a==='copy'&&CUR){copyTxt(label(CUR.ref)+'\n'+CUR.vs.map(x=>x.v+' '+x.t).join('\n')+'\n(Reina-Valera 1909)').then(()=>{el.textContent='Copiado'});return}
  if(a==='fav'&&CUR){const f=st(),i=f.fav.indexOf(CUR.ref);if(i>=0)f.fav.splice(i,1);else f.fav.unshift(CUR.ref);save();openPass(CUR.ref);if(S.fe.sub==='biblia')renderFe();return}
  if(a==='chap'){stopRead();openPass(el.dataset.r);return}
