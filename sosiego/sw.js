@@ -1,4 +1,4 @@
-const C='sosiego-v16',CORE=['./','index.html','stories.js','extra.js','weekly.js','fe.js','fe/data.js','fe/dias.js','fe/rv1909.json','audio/manifest.json','icon-192.png','icon-180.png','manifest.webmanifest'];
+const C='sosiego-v17',CORE=['./','index.html','stories.js','extra.js','weekly.js','fe.js','fe/data.js','fe/dias.js','fe/rv1909.json','audio/manifest.json','icon-192.png','icon-180.png','manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE).catch(()=>{})).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!=='sosiego-audio').map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin)return;

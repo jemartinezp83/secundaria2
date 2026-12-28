@@ -22,8 +22,11 @@ function label(ref){return ref.replace(/,(\d)/,', $1')}
 function html(vs){return vs.map(x=>(x.gap?'<span class="note"> … </span>':'')+'<sup style="color:var(--acc);font-weight:700;font-size:.7em;margin-right:2px">'+x.v+'</sup>'+E(x.t)).join(' ')}
 const plain=vs=>vs.map(x=>x.t);
 /* ---- lectura en voz alta ---- */
-let READ=0;function stopRead(){READ++;try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}}
-function speakList(arr){stopRead();const tk=READ;let i=0;const n=()=>{if(tk!==READ||i>=arr.length)return;say(arr[i++],n)};n()}
+let READ=0,FEBG=null;
+function feBgOn(){try{if(!ac()||FEBG)return;const ids=[],pick=(S.cfg.bg&&SND[S.cfg.bg])?[S.cfg.bg]:['viento','aves'];pick.forEach(id=>{if(!LAY[id]){layerOn(id,id==='aves'?.16:.28);ids.push(id)}});FEBG=ids;updMini()}catch(e){}}
+function feBgOff(){try{(FEBG||[]).forEach(id=>layerOff(id));updMini()}catch(e){}FEBG=null}
+function stopRead(){READ++;try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}feBgOff()}
+function speakList(arr){stopRead();const tk=READ;let i=0;feBgOn();const n=()=>{if(tk!==READ)return;if(i>=arr.length){feBgOff();return}say(arr[i++],n)};n()}
 function copyTxt(t){try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t)}catch(e){}const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove();return Promise.resolve()}
 /* ---- hoja de lectura ---- */
 function sheet(){let m=$('#mdFe');if(!m){m=document.createElement('div');m.className='modal';m.id='mdFe';m.innerHTML='<div class="sheet" id="feSheet"></div>';document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m)closeSheet()})}return m}
