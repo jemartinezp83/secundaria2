@@ -25,18 +25,24 @@ const plain=vs=>vs.map(x=>x.t);
 let READ=0,FEBG=null;
 function feBgOn(){try{if(!st().bgOn||FEBG||!ac())return;const ids=[],pick=(S.cfg.bg&&SND[S.cfg.bg])?[S.cfg.bg]:['viento','aves'];pick.forEach(id=>{if(!LAY[id]){layerOn(id,id==='aves'?.16:.28);ids.push(id)}});FEBG=ids;updMini()}catch(e){}}
 function feBgOff(){try{(FEBG||[]).forEach(id=>layerOff(id));updMini()}catch(e){}FEBG=null}
-function stopRead(){READ++;try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}feBgOff();feMsg('')}
+let FEPAUSED=false;
+function fePause(){try{if(!FEPAUSED&&typeof ctx!=='undefined'&&ctx&&ctx.state==='running'&&Object.keys(LAY).length&&!FEBG){FEPAUSED=true;ctx.suspend()}}catch(e){}try{if(typeof NA!=='undefined'&&NA&&!NA.paused)NA.pause()}catch(e){}}
+function feResume(){try{if(FEPAUSED){FEPAUSED=false;ctx.resume()}}catch(e){}}
+function stopRead(){READ++;try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}feBgOff();feResume();feMsg('')}
 function feMsg(t){const m=document.getElementById('feVoz');if(m)m.textContent=t}
 /* iOS: la voz del sistema calla si hay una sesión de audio 'playback' o un AudioContext activo; se usa sesión 'auto' y el fondo entra después de que la voz inicia */
 function feChunks(t){const out=[];(t.match(/[^.;:!?]+[.;:!?]*\s*/g)||[t]).forEach(x=>{x=x.trim();if(!x)return;while(x.length>180){let k=x.lastIndexOf(',',180);if(k<60)k=x.lastIndexOf(' ',180);if(k<1)k=180;out.push(x.slice(0,k+1).trim());x=x.slice(k+1).trim()}if(x)out.push(x)});return out}
-function feSay(text,cb,first){if(!window.speechSynthesis){cb();return}
+let FETRY=0;
+function feSay(text,cb,first,mode){if(!window.speechSynthesis){cb();return}mode=mode||0;
  try{if(typeof SA!=='undefined'&&SA)SA.pause();if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}
- const go=()=>{const u=new SpeechSynthesisUtterance(text);u.lang=(typeof VOICE!=='undefined'&&VOICE)?VOICE.lang:'es-MX';if(typeof VOICE!=='undefined'&&VOICE)u.voice=VOICE;u.rate=S.cfg.rate||.85;u.volume=1;let ok=false;
-  u.onstart=()=>{ok=true;feMsg('');if(first)setTimeout(feBgOn,400)};u.onend=cb;u.onerror=e=>{if(e&&e.error==='interrupted'||e&&e.error==='canceled')return;cb()};
+ const V=(typeof VOICE!=='undefined')?VOICE:null;
+ const go=()=>{const u=new SpeechSynthesisUtterance(text);u.lang=mode===0&&V?V.lang:(mode===1?'es-MX':'es-ES');if(mode===0&&V)u.voice=V;u.rate=S.cfg.rate||.85;u.volume=1;let ok=false,done=false;
+  const nx=()=>{if(done)return;done=true;cb()};
+  u.onstart=()=>{ok=true;feMsg('');if(first)setTimeout(feBgOn,400)};u.onend=nx;u.onerror=e=>{const er=e&&e.error;if(er==='interrupted'||er==='canceled')return;if(!ok&&mode<2){done=true;feMsg('Reintentando con otra voz… ('+er+')');feSay(text,cb,first,mode+1);return}feMsg('La voz falló: '+(er||'desconocido')+'.');nx()};
   window.__feU=u;speechSynthesis.speak(u);
-  if(first)setTimeout(()=>{if(!ok&&!speechSynthesis.speaking)feMsg('La voz no inició. Revisa que el iPhone no esté en silencio, sube el volumen y, en Ajustes del app (Voz), pulsa «Probar voz».')},3000)};
+  if(first||mode>0)setTimeout(()=>{if(!ok&&!done){if(mode<2){done=true;try{speechSynthesis.cancel()}catch(e){}feMsg('La voz no inició; probando otra…');setTimeout(()=>feSay(text,cb,first,mode+1),300)}else feMsg('No se pudo iniciar la voz. Voces en español: '+speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang)).length+'. Revisa el volumen, el modo silencio y que haya una voz en español en Ajustes del iPhone (Accesibilidad > Contenido hablado > Voces).')}},2500)};
  if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,250)}else go()}
-function speakList(arr){stopRead();const tk=READ;const q=[];arr.forEach(a=>feChunks(String(a)).forEach(c=>q.push(c)));let i=0;const n=()=>{if(tk!==READ)return;if(i>=q.length){feBgOff();return}const f=i===0;feSay(q[i++],n,f)};n()}
+function speakList(arr){stopRead();const tk=READ;const q=[];arr.forEach(a=>feChunks(String(a)).forEach(c=>q.push(c)));let i=0;fePause();const n=()=>{if(tk!==READ)return;if(i>=q.length){feBgOff();feResume();return}const f=i===0;feSay(q[i++],n,f)};n()}
 function copyTxt(t){try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t)}catch(e){}const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove();return Promise.resolve()}
 /* ---- hoja de lectura ---- */
 function sheet(){let m=$('#mdFe');if(!m){m=document.createElement('div');m.className='modal';m.id='mdFe';m.innerHTML='<div class="sheet" id="feSheet"></div>';document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m)closeSheet()})}return m}
