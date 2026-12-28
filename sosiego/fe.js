@@ -42,7 +42,18 @@ function feSay(text,cb,first,mode){if(!window.speechSynthesis){cb();return}mode=
   window.__feU=u;speechSynthesis.speak(u);
   if(first||mode>0)setTimeout(()=>{if(!ok&&!done){if(mode<2){done=true;try{speechSynthesis.cancel()}catch(e){}feMsg('La voz no inició; probando otra…');setTimeout(()=>feSay(text,cb,first,mode+1),300)}else feMsg('No se pudo iniciar la voz. Voces en español: '+speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang)).length+'. Revisa el volumen, el modo silencio y que haya una voz en español en Ajustes del iPhone (Accesibilidad > Contenido hablado > Voces).')}},2500)};
  if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,250)}else go()}
-function speakList(arr){stopRead();const tk=READ;const q=[];arr.forEach(a=>feChunks(String(a)).forEach(c=>q.push(c)));let i=0;fePause();const n=()=>{if(tk!==READ)return;if(i>=q.length){feBgOff();feResume();return}const f=i===0;feSay(q[i++],n,f)};n()}
+function feJoin(t){const ss=(t.match(/[^.;:!?]+[.;:!?]*\s*/g)||[t]).map(x=>x.trim()).filter(Boolean),out=[];let cur='';ss.forEach(x=>{if(cur&&(cur+' '+x).length>320){out.push(cur);cur=x}else cur=cur?cur+' '+x:x});if(cur)out.push(cur);return out.flatMap(x=>{const r=[];while(x.length>360){let k=x.lastIndexOf(',',340);if(k<80)k=x.lastIndexOf(' ',340);if(k<1)k=340;r.push(x.slice(0,k+1).trim());x=x.slice(k+1).trim()}if(x)r.push(x);return r})}
+/* todas las frases se encolan de una vez: sin esperar entre una y otra no hay pausas largas en los puntos */
+function speakList(arr){stopRead();if(!window.speechSynthesis)return;const tk=READ;fePause();
+ try{if(typeof SA!=='undefined'&&SA)SA.pause();if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}
+ const q=[];arr.forEach(a=>feJoin(String(a)).forEach(c=>q.push(c)));if(!q.length)return;const V=(typeof VOICE!=='undefined')?VOICE:null;let started=false;
+ const end=()=>{if(tk!==READ)return;feBgOff();feResume()};
+ q.forEach((t,k)=>{const u=new SpeechSynthesisUtterance(t);u.lang=V?V.lang:'es-MX';if(V)u.voice=V;u.rate=S.cfg.rate||.85;u.volume=1;
+  if(k===0)u.onstart=()=>{started=true;feMsg('');setTimeout(()=>{if(tk===READ)feBgOn()},400)};
+  if(k===q.length-1){u.onend=end;u.onerror=end}
+  else u.onerror=e=>{const er=e&&e.error;if(er!=='interrupted'&&er!=='canceled')feMsg('La voz falló: '+(er||'desconocido'))};
+  speechSynthesis.speak(u)});
+ setTimeout(()=>{if(tk===READ&&!started&&!speechSynthesis.speaking)feMsg('La voz no inició. Revisa el volumen y el interruptor lateral del iPhone.')},3000)}
 function copyTxt(t){try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t)}catch(e){}const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}a.remove();return Promise.resolve()}
 /* ---- hoja de lectura ---- */
 function sheet(){let m=$('#mdFe');if(!m){m=document.createElement('div');m.className='modal';m.id='mdFe';m.innerHTML='<div class="sheet" id="feSheet"></div>';document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m)closeSheet()})}return m}
