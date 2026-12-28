@@ -1,6 +1,8 @@
-const C='sosiego-v14',CORE=['./','index.html','stories.js','extra.js','weekly.js','fe.js','fe/data.js','fe/dias.js','manifest.webmanifest'];
+const C='sosiego-v15',CORE=['./','index.html','stories.js','extra.js','weekly.js','fe.js','fe/data.js','fe/dias.js','fe/rv1909.json','audio/manifest.json','icon-192.png','icon-180.png','manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE).catch(()=>{})).then(()=>self.skipWaiting()))});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
-self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin||u.pathname.includes('/audio/'))return;
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!=='sosiego-audio').map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin)return;
+ if(u.pathname.includes('/audio/')&&u.pathname.endsWith('.mp3')){e.respondWith(caches.open('sosiego-audio').then(c=>c.match(u.origin+u.pathname)).then(async m=>{if(!m)return fetch(r);const buf=await m.arrayBuffer(),h=r.headers.get('range');if(!h)return new Response(buf,{status:200,headers:{'Content-Type':'audio/mpeg','Content-Length':buf.byteLength,'Accept-Ranges':'bytes'}});const mm=/bytes=(\d*)-(\d*)/.exec(h);let a=mm[1]?+mm[1]:0,z=mm[2]?+mm[2]:buf.byteLength-1;if(z>=buf.byteLength)z=buf.byteLength-1;return new Response(buf.slice(a,z+1),{status:206,headers:{'Content-Type':'audio/mpeg','Content-Range':'bytes '+a+'-'+z+'/'+buf.byteLength,'Content-Length':z-a+1,'Accept-Ranges':'bytes'}})}).catch(()=>fetch(r)));return}
+ 
  if(u.pathname.endsWith('rv1909.json')){e.respondWith(caches.match(r).then(m=>m||fetch(r).then(res=>{if(res.ok){const cp=res.clone();caches.open(C).then(c=>c.put(r,cp))}return res})));return}
  e.respondWith(fetch(r,{cache:'no-store'}).then(res=>{if(res.ok){const cp=res.clone();caches.open(C).then(c=>c.put(r,cp))}return res}).catch(()=>caches.match(r)))});
