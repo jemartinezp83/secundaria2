@@ -69,7 +69,7 @@ const FE={off:0};
 function ymd(d){const p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
 function dayDate(){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+FE.off);return d}
 function fallback(d){const pool=[['Marcos',16],['Lucas',24],['Juan',21],['Mateo',28]],tot=89,n=Math.floor((d-new Date(2026,0,1,12))/864e5);const k=((n%tot)+tot)%tot;let a=k;for(const[b,c]of pool){if(a<c)return b+' '+(a+1);a-=c}return 'Juan 1'}
-function selChips(sub){return '<div class="row" style="margin:10px 0">'+[['hoy','Hoy'],['biblia','Biblia'],['rosario','Rosario'],['oraciones','Oraciones']].map(([k,n])=>'<button class="chip'+(sub===k?' on':'')+'" data-a="sub" data-s="'+k+'" aria-pressed="'+(sub===k)+'">'+n+'</button>').join('')+'</div>'}
+function selChips(sub){return '<div class="row" style="margin:10px 0">'+[['hoy','Hoy'],['misa','Misa'],['biblia','Biblia'],['rosario','Rosario'],['oraciones','Oraciones']].map(([k,n])=>'<button class="chip'+(sub===k?' on':'')+'" data-a="sub" data-s="'+k+'" aria-pressed="'+(sub===k)+'">'+n+'</button>').join('')+'</div>'}
 function passInline(ref,max){const segs=parseRef(ref),vs=segs&&getVerses(segs);if(!vs)return '<p class="note">Este texto no está en la traducción incluida (RV 1909). Léelo en Vatican News.</p>';if(vs.length>max)return '<p class="note">Pasaje largo ('+vs.length+' versículos).</p>';return '<div class="reader" style="font-size:18px;min-height:0">'+html(vs)+'</div>'}
 function vnUrl(d){return 'https://www.vaticannews.va/es/evangelio-de-hoy/'+d.getFullYear()+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0')+'.html'}
 const DIAS=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'],MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -83,6 +83,39 @@ function vHoy(){const d=dayDate(),k=ymd(d),D=(window.FE_DIAS||{})[k],head=DIAS[d
   '<p class="note">La reflexión, el comentario y la oración los escribió Sosiego con ayuda de IA para acompañar tu lectura. No son texto litúrgico ni sustituyen la homilía de tu párroco ni la guía de un sacerdote.</p>'}
  else{const fb=fallback(d);h+='<div class="card"><b>Lectura continua del Evangelio · '+E(fb)+'</b><p class="note" style="margin-top:6px">Aún no hay lecturas del día cargadas para esta fecha (se agregan cada semana al abrir la app con internet). Esto es una lectura continua propuesta por Sosiego, no la lectura de la liturgia.</p><div class="row" style="margin-top:10px"><button class="btn" data-a="pass" data-r="'+E(fb)+'">Abrir y escuchar</button></div></div>'}
  h+='<p class="note" style="margin-top:10px">Para la homilía, lo mejor sigue siendo la Misa en tu parroquia. Las lecturas oficiales con la traducción litúrgica están en tu misal.</p>';return h}
+
+/* ---- Misa (guía; sin reproducir textos del Misal Romano protegidos) ---- */
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da,12)}
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+function litur(d){const y=d.getFullYear(),t=new Date(y,d.getMonth(),d.getDate(),12).getTime(),E=easter(y),ash=addD(E,-46),pent=addD(E,49),palm=addD(E,-7),thu=addD(E,-3);
+ const x25=new Date(y,11,25,12),ds=x25.getDay()||7,adv=addD(x25,-ds-21),adv1=adv.getTime();
+ let jan6=new Date(y,0,6,12);let bap=addD(jan6,7-jan6.getDay());if(jan6.getDay()===0)bap=addD(jan6,7);
+ const sun=d.getDay()===0;let n,c,ciclo;const ay=t>=adv1?y:y-1;ciclo='ABC'[(ay-2025+3000)%3];
+ if(t>=adv1&&t<x25.getTime()){n='Adviento';c=(sun&&t===addD(adv,14).getTime())?['Rosa','#c2457a']:['Morado','#6b3fa0']}
+ else if(t>=x25.getTime()||t<=bap.getTime()){n='Navidad';c=['Blanco','#8a8a8a']}
+ else if(t>=ash.getTime()&&t<palm.getTime()){n='Cuaresma';c=(sun&&t===addD(E,-21).getTime())?['Rosa','#c2457a']:['Morado','#6b3fa0']}
+ else if(t>=palm.getTime()&&t<thu.getTime()){n='Semana Santa';c=['Rojo','#b3261e']}
+ else if(t>=thu.getTime()&&t<E.getTime()){n='Triduo Pascual';c=['Blanco o rojo según el día','#8a8a8a']}
+ else if(t>=E.getTime()&&t<pent.getTime()){n='Pascua';c=['Blanco','#8a8a8a']}
+ else if(t===pent.getTime()){n='Pentecostés';c=['Rojo','#b3261e']}
+ else{n='Tiempo Ordinario';c=['Verde','#2e7d32']}
+ return{n,c,ciclo:sun?ciclo:null,cicloA:ciclo}}
+function vMisa(){const d=dayDate(),L=litur(d);
+ const P=[
+ ['Ritos iniciales','De pie','Entrada, saludo, acto penitencial, Gloria (fuera de Adviento y Cuaresma) y oración colecta. Es la etapa de reunirse y de pedir perdón. Respuestas breves: «Amén», «Y con tu espíritu».'],
+ ['Liturgia de la Palabra','Sentado; de pie para el Evangelio','Primera lectura, salmo, segunda lectura (domingos y solemnidades), aleluya y Evangelio, homilía, Credo (domingos y solemnidades) y oración de los fieles. Al final de cada lectura se responde «Te alabamos, Señor»; antes del Evangelio, «Gloria a ti, Señor».'],
+ ['Liturgia eucarística','Sentado en las ofrendas; de pie y luego de rodillas','Presentación de las ofrendas, oración sobre las ofrendas, prefacio con el Santo y plegaria eucarística con la consagración. Termina con el Amén grande.'],
+ ['Rito de comunión','De pie; de rodillas o sentado después de comulgar','Padre Nuestro, rito de la paz, Cordero de Dios, preparación y comunión. Después se guarda silencio y se da gracias.'],
+ ['Rito de conclusión','De pie','Avisos, bendición y despedida. Se responde «Demos gracias a Dios».']];
+ let h='<div class="row" style="justify-content:space-between"><button class="chip" data-a="day" data-d="-1">‹ Anterior</button><button class="chip" data-a="day" data-d="0">Hoy</button><button class="chip" data-a="day" data-d="1">Siguiente ›</button></div>'+
+ '<h2>'+E(DIAS[d.getDay()]+' '+d.getDate()+' de '+MESES[d.getMonth()])+'</h2>'+
+ '<div class="card"><div class="row" style="flex-wrap:nowrap"><span style="width:22px;height:22px;border-radius:50%;flex:none;background:'+L.c[1]+';border:1px solid var(--line)"></span><div><b>'+E(L.n)+'</b><div class="note" style="margin:2px 0 0">Color del tiempo: '+E(L.c[0])+(L.ciclo?' · Ciclo dominical '+L.ciclo:'')+'</div></div></div><p class="note">Las fiestas, memorias y solemnidades pueden usar otro color (por ejemplo rojo para mártires y Pentecostés).</p>'+
+ '<div class="row" style="margin-top:8px"><button class="btn" data-a="sub" data-s="hoy">Lecturas de hoy</button></div></div>'+
+ '<h2>Antes de la Misa</h2><div class="card"><p>Señor, voy a tu casa con lo que traigo hoy: cansancio, preocupaciones y gratitud. Ayúdame a escuchar tu Palabra y a recibirte con el corazón dispuesto. Amén.</p><div class="row" style="margin-top:8px"><button class="btn alt" data-a="hear" data-t="Señor, voy a tu casa con lo que traigo hoy: cansancio, preocupaciones y gratitud. Ayúdame a escuchar tu Palabra y a recibirte con el corazón dispuesto. Amén.">Escuchar</button></div></div>'+
+ '<h2>Partes de la Misa</h2>'+P.map((p,i)=>'<details><summary>'+(i+1)+'. '+E(p[0])+'</summary><p class="note">Postura: '+E(p[1])+'</p><p>'+E(p[2])+'</p></details>').join('')+
+ '<h2>Comunión espiritual</h2><div class="card"><p>Para cuando no puedes comulgar: Jesús mío, creo que estás presente en el Santísimo Sacramento. Te amo sobre todas las cosas y deseo recibirte en mi alma. Ya que ahora no puedo recibirte sacramentalmente, ven al menos espiritualmente a mi corazón. Como si ya te hubiese recibido, te abrazo y me uno del todo a ti. No permitas que me separe de ti. Amén.</p><div class="row" style="margin-top:8px"><button class="btn alt" data-a="hear" data-t="Jesús mío, creo que estás presente en el Santísimo Sacramento. Te amo sobre todas las cosas y deseo recibirte en mi alma. Ya que ahora no puedo recibirte sacramentalmente, ven al menos espiritualmente a mi corazón. Como si ya te hubiese recibido, te abrazo y me uno del todo a ti. No permitas que me separe de ti. Amén.">Escuchar</button></div></div>'+
+ '<h2>Acción de gracias después de comulgar</h2><div class="card"><p>Gracias, Jesús, por quedarte conmigo. Guarda en mi corazón lo que escuché hoy. Dame fuerza para vivirlo en mi casa, en mi trabajo y con quienes me cruzo. Cuida a mi familia y a los enfermos. Amén.</p></div>'+
+ '<p class="note" style="margin-top:12px">Sosiego no reproduce los textos fijos del Misal Romano (Gloria, Credo de la Misa, Santo, Cordero de Dios, plegarias), porque su traducción tiene derechos de autor. Para seguirlos usa el misal de tu parroquia. Aquí tienes la estructura, las lecturas de cada día y oraciones para antes y después. La guía de partes y las oraciones breves son de Sosiego; la comunión espiritual es una oración tradicional.</p>';return h}
 /* ---- Biblia ---- */
 function refCard(r){const segs=parseRef(r),f=st(),fav=f.fav.includes(r);let body='<span class="note">Toca para leer</span>';if(BIB&&segs){const vs=getVerses(segs);if(vs){const tx=vs.map(x=>x.t).join(' ');body=E(tx.length>260?tx.slice(0,257).trim()+'…':tx)}}
  return '<div class="itemw" style="margin-bottom:8px"><button class="item" data-a="pass" data-r="'+E(r)+'"><div><b>'+E(label(r))+'</b><span style="display:block;margin-top:4px;font-size:14px;color:var(--ink)">'+body+'</span></div></button><button class="fav" data-a="fav2" data-r="'+E(r)+'" aria-pressed="'+fav+'" aria-label="Guardar '+E(r)+'">'+(fav?'★':'☆')+'</button></div>'}
@@ -123,8 +156,8 @@ function vOraciones(){let h='<h2 style="margin-top:6px">Oraciones</h2>';
  h+=all.map(([n,d,t])=>'<details><summary>'+E(n)+'</summary>'+(d?'<p class="note">'+E(d)+'</p>':'')+t.map(p=>'<p style="white-space:pre-line">'+E(p)+'</p>').join('')+'<div class="row" style="margin-top:8px"><button class="btn alt" data-a="hear" data-t="'+E(t.join(' ').replace(/\n/g,' '))+'">Escuchar</button><button class="btn alt" data-a="stop">Detener</button></div></details>').join('');
  h+='<p class="note">Oraciones tradicionales de la Iglesia y textos breves escritos por Sosiego (marcados). Si tu parroquia usa otra versión, prevalece la de tu parroquia.</p>';return h}
 /* ---- principal ---- */
-window.renderFe=function(){const v=$('#v-fe');if(!v)return;const f=st();let h='<h1>Fe</h1><p class="sub">Evangelio, Biblia, rosario y oraciones para acompañar el día.</p>'+selChips(f.sub);const body=()=>{return f.sub==='biblia'?vBiblia():f.sub==='rosario'?vRosario():f.sub==='oraciones'?vOraciones():vHoy()};
- const needBib=(f.sub==='hoy'||f.sub==='biblia')&&true;
+window.renderFe=function(){const v=$('#v-fe');if(!v)return;const f=st();let h='<h1>Fe</h1><p class="sub">Evangelio, Biblia, rosario y oraciones para acompañar el día.</p>'+selChips(f.sub);const body=()=>{return f.sub==='misa'?vMisa():f.sub==='biblia'?vBiblia():f.sub==='rosario'?vRosario():f.sub==='oraciones'?vOraciones():vHoy()};
+ const needBib=f.sub==='hoy'||f.sub==='biblia';
  v.innerHTML=h+'<div id="feBody">'+(BIB||!needBib?body():'<p class="sub">Cargando la Biblia…</p>')+'</div>';
  if(needBib&&!BIB)feLoad().then(()=>{if($('#v-fe').classList.contains('on'))$('#feBody').innerHTML=body()}).catch(()=>{$('#feBody').innerHTML='<p class="warn">No se pudo cargar el texto bíblico. Conéctate a internet una vez para guardarlo en el dispositivo.</p>'+(f.sub==='hoy'?vHoyBasic():'')})}
 function vHoyBasic(){const d=dayDate(),D=(window.FE_DIAS||{})[ymd(d)];return D?'<div class="card"><b>'+E(D.t)+'</b><p>Evangelio: '+E(label(D.ev))+'</p><p style="margin-top:8px">'+E(D.ref)+'</p></div>':''}
